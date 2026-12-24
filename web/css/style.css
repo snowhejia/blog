@@ -1190,3 +1190,15 @@ body:not(.admin) .diary figure .del {
     padding-right: 118px;
   }
 }
+/* --- editor: thumbnail beside each image field --- */
+dialog.sheet .pick {
+  align-items: center;
+}
+dialog.sheet .pick .thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #eae8e8;
+}

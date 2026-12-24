@@ -533,12 +533,25 @@ function buildField(f, value, compact) {
   upload.textContent = 'Upload';
   file.type = 'file';
   file.accept = f.type === 'image' ? IMAGE_TYPES : 'audio/*';
-  const built = { el: wrap, get: () => input.value.trim(), set: (v) => (input.value = v) };
+  // Image fields show a thumbnail of the current picture next to its address.
+  const thumb = document.createElement('img');
+  const preview = () => f.type === 'image' && setImage(thumb, input.value.trim());
+  thumb.className = 'thumb';
+  thumb.alt = '';
+  input.oninput = preview;
+  const built = {
+    el: wrap,
+    get: () => input.value.trim(),
+    set: (v) => {
+      input.value = v;
+      preview();
+    },
+  };
   built.upload = async (chosen) => {
     hint.textContent = 'Uploading ' + chosen.name + '…';
     upload.disabled = true;
     try {
-      input.value = (await api('POST', '/api/upload', chosen)).url;
+      built.set((await api('POST', '/api/upload', chosen)).url);
       hint.textContent = 'Uploaded. Press Save to use it.';
       if (built.afterUpload) await built.afterUpload(chosen, (message) => (hint.textContent = message));
     } catch (error) {
@@ -551,6 +564,8 @@ function buildField(f, value, compact) {
     if (file.files[0]) await built.upload(file.files[0]);
     file.value = '';
   };
+  if (f.type === 'image') row.append(thumb);
+  preview();
   row.append(input, upload);
   wrap.append(label, row, hint);
   return built;
