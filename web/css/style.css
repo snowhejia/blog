@@ -160,10 +160,11 @@ a.card {
   text-decoration: none;
 }
 .badge {
+  /* every card's label sits at the same spot, in the same size */
   position: absolute;
   top: 12px;
   left: 12px;
-  font-size: 8px;
+  font-size: 10px;
   background: #e9e7e7df;
   border-radius: 20px;
   gap: 5px;
@@ -386,12 +387,7 @@ input::-webkit-slider-thumb {
   margin-left: auto;
 }
 .book {
-  padding: 52px 19px 0 !important;
-}
-.book .badge {
-  top: 17px;
-  left: 19px;
-  font-size: 10px;
+  padding: 46px 14px 0 !important;
 }
 .book strong {
   display: block;
@@ -509,9 +505,6 @@ a.map {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.diary .badge {
-  font-size: 10px;
 }
 .diary nav,
 .diary footer {
@@ -729,11 +722,6 @@ a.map {
   }
   .book p {
     font-size: 12px;
-  }
-  .book .badge {
-    left: 10px;
-    top: 12px;
-    font-size: 8px;
   }
   .volume,
   .poster {
