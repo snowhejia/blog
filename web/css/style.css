@@ -1188,3 +1188,24 @@ dialog.sheet .pick .thumb {
 .gallery span {
   z-index: 1;
 }
+.gallery .progress {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  height: 3px;
+  border-radius: 0 0 6px 6px;
+  overflow: hidden;
+  background: #ffffff59;
+}
+.gallery .progress i {
+  display: block;
+  height: 100%;
+  background: #fffffff0;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.gallery span {
+  bottom: 21px;
+}

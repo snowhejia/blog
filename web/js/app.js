@@ -175,29 +175,39 @@ function renderFriends() {
 }
 // The illustration card is a slideshow: it starts on a random picture and
 // cross-fades to the next one every few seconds.
-const SLIDE_SECONDS = 5;
-let slideTimer;
+const SLIDE_SECONDS = 9;
+let slideFrame;
 function renderSlideshow() {
   const card = $('[data-module="illustration"]'),
     layers = [...card.querySelectorAll('img')],
     caption = $('span', card),
+    bar = $('.progress', card),
+    fill = $('.progress i', card),
     pictures = (state.settings.illustration || []).filter((p) => safeUrl(p.image));
   let at = Math.floor(Math.random() * pictures.length),
-    front = 0;
-  clearInterval(slideTimer);
+    front = 0,
+    elapsed = 0,
+    last = 0,
+    loading = false;
+  cancelAnimationFrame(slideFrame);
   card.classList.toggle('none', !pictures.length);
   layers.forEach((img) => img.classList.remove('on'));
+  bar.hidden = pictures.length < 2;
+  fill.style.transform = 'scaleX(0)';
   function show() {
     const picture = pictures[at],
       next = layers[1 - front];
     // Load the next picture on the hidden layer first, then fade it in.
-    next.onload = () => {
+    loading = true;
+    next.onload = next.onerror = () => {
       next.hidden = false;
       next.classList.add('on');
       layers[front].classList.remove('on');
       front = 1 - front;
       caption.textContent = picture.caption || '';
       caption.hidden = !picture.caption;
+      elapsed = 0;
+      loading = false;
     };
     next.alt = picture.caption || '';
     next.src = picture.image;
@@ -208,13 +218,20 @@ function renderSlideshow() {
     return;
   }
   show();
-  if (pictures.length > 1) {
-    slideTimer = setInterval(() => {
-      if (document.hidden) return; // wait while the tab is in the background
+  if (pictures.length < 2) return;
+  // The bar under the picture fills up until the next change. It is driven by
+  // animation frames, so it pauses by itself while the tab is in the background.
+  function tick(now) {
+    if (!loading) elapsed += Math.min(now - (last || now), 100);
+    last = now;
+    fill.style.transform = 'scaleX(' + Math.min(elapsed / (SLIDE_SECONDS * 1000), 1) + ')';
+    if (elapsed >= SLIDE_SECONDS * 1000 && !loading) {
       at = (at + 1) % pictures.length;
       show();
-    }, SLIDE_SECONDS * 1000);
+    }
+    slideFrame = requestAnimationFrame(tick);
   }
+  slideFrame = requestAnimationFrame(tick);
 }
 const RENDER = {
   profile: renderProfile,
