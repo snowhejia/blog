@@ -1,8 +1,9 @@
 // Guestbook page: lists messages, posts new ones, and lets the admin delete.
 const $ = (selector) => document.querySelector(selector);
-const list = $('#guest-list'),
+const grid = $('#guest-grid'),
   status = $('#guest-status'),
-  count = $('#guest-count');
+  count = $('#guest-count'),
+  latest = $('#guest-latest');
 let admin = false,
   messages = [];
 
@@ -26,23 +27,24 @@ const when = (t) =>
     hour12: false,
   });
 
+// Each message is a tile in the grid; longer ones take two columns.
 function draw() {
-  count.textContent = messages.length
-    ? messages.length + (messages.length === 1 ? ' message' : ' messages')
-    : 'No messages yet. Be the first.';
-  list.replaceChildren(
+  count.textContent = messages.length;
+  latest.textContent = messages.length ? 'Latest on ' + when(messages[0].at) : 'No messages yet. Be the first.';
+  grid.querySelectorAll('.note').forEach((el) => el.remove());
+  grid.append(
     ...messages.map((m) => {
       const note = document.createElement('div'),
-        head = document.createElement('div'),
+        text = document.createElement('p'),
+        foot = document.createElement('div'),
         name = document.createElement('strong'),
-        time = document.createElement('time'),
-        text = document.createElement('p');
-      note.className = 'note';
-      head.className = 'who';
+        time = document.createElement('time');
+      note.className = 'tile note' + (m.text.length > 140 ? ' wide' : '');
+      text.textContent = m.text;
+      foot.className = 'who';
       name.textContent = m.name;
       time.textContent = when(m.at);
-      text.textContent = m.text;
-      head.append(name, time);
+      foot.append(name, time);
       if (admin) {
         const del = document.createElement('button');
         del.textContent = 'Delete';
@@ -55,9 +57,9 @@ function draw() {
             status.textContent = error.message;
           }
         };
-        head.append(del);
+        foot.append(del);
       }
-      note.append(head, text);
+      note.append(text, foot);
       return note;
     }),
   );
@@ -90,4 +92,4 @@ api('GET', '/api/guestbook')
     messages = data.messages;
     draw();
   })
-  .catch((error) => (count.textContent = 'Could not load the messages. ' + error.message));
+  .catch((error) => (latest.textContent = 'Could not load the messages. ' + error.message));

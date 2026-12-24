@@ -8,18 +8,23 @@
 </head>
 <body>
 <main class="guestbook">
+<header>
 <a class="back" href="/">← Home</a>
 <h1>Guestbook <span>Say hi, leave a thought, or tell me what you’re building.</span></h1>
-<form id="guest-form">
-<label for="guest-name">Name</label>
-<input id="guest-name" maxlength="40" placeholder="Anonymous" autocomplete="nickname">
-<label for="guest-text">Message</label>
-<textarea id="guest-text" maxlength="500" required placeholder="Write something…"></textarea>
+</header>
+<div class="grid" id="guest-grid">
+
+<form class="tile compose" id="guest-form"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>Leave a message</div>
+<input id="guest-name" aria-label="Your name" maxlength="40" placeholder="Your name (optional)" autocomplete="nickname">
+<textarea id="guest-text" aria-label="Message" maxlength="500" required placeholder="Write something…"></textarea>
 <input id="guest-website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
-<div class="send"><output id="guest-status" aria-live="polite"></output><button type="submit">Leave a message</button></div>
+<div class="send"><output id="guest-status" aria-live="polite"></output><button type="submit">Send</button></div>
 </form>
-<p id="guest-count" class="count"></p>
-<div id="guest-list"></div>
+
+<div class="tile tally"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H10l-5 4v-4H4zM8 9h8M8 12h5"/></svg>Messages</div>
+<strong id="guest-count">0</strong><p id="guest-latest"></p></div>
+
+</div>
 </main>
 <script src="/js/guestbook.js"></script>
 </body>

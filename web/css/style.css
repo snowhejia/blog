@@ -1213,9 +1213,9 @@ footer.site a:hover {
   color: #191817;
   border-color: #191817;
 }
-main.guestbook {
-  max-width: 680px;
-  margin: 0 auto;
+/* --- guestbook page: the same full-width bento grid as the home page --- */
+.guestbook header {
+  margin-bottom: 44px;
 }
 .guestbook .back {
   font-size: 13px;
@@ -1225,107 +1225,133 @@ main.guestbook {
 .guestbook .back:hover {
   color: #191817;
 }
-.guestbook h1 span {
-  font-size: 0.55em;
-  letter-spacing: 0;
-  -webkit-text-stroke: 0;
-  margin-top: 6px;
+.guestbook .grid {
+  grid-auto-rows: minmax(150px, auto);
+  grid-auto-flow: dense;
 }
-.guestbook form,
-.guestbook .note {
+.tile {
+  position: relative;
+  min-width: 0;
+  padding: 12px;
   background: #f6f5f5;
   border: 1px solid #dad8d5;
   border-radius: 10px;
-  padding: 16px;
-}
-.guestbook form {
   box-shadow: 0 18px 22px -8px #4a423722;
+  overflow: hidden;
 }
-.guestbook label {
-  display: block;
-  margin: 0 2px 4px;
-  font-size: 11px;
-  color: #77716b;
+.tile.compose {
+  grid-column: span 2;
+  grid-row: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 46px;
 }
-.guestbook input,
-.guestbook textarea {
-  display: block;
+.compose input,
+.compose textarea {
   width: 100%;
-  margin-bottom: 12px;
   padding: 9px 12px;
-  border: 1px solid #dad8d5;
+  border: 0;
   border-radius: 12px;
-  background: white;
+  background: #eae8e8;
   font: inherit;
   font-size: 14px;
   color: #191817;
   outline: none;
 }
-.guestbook textarea {
-  min-height: 96px;
-  resize: vertical;
+.compose input {
+  border-radius: 20px;
 }
-.guestbook input:focus,
-.guestbook textarea:focus {
-  border-color: #8a8580;
+.compose textarea {
+  flex: 1;
+  min-height: 110px;
+  resize: none;
 }
-.guestbook .trap {
+.compose input:focus,
+.compose textarea:focus {
+  background: #dedbd8;
+}
+.compose .trap {
   position: absolute;
   left: -9999px;
 }
-.guestbook .send {
+.compose .send {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.guestbook output {
-  font-size: 12px;
+.compose output {
+  font-size: 11px;
   color: #77716b;
 }
-.guestbook .send button {
-  height: 34px;
+.compose .send button {
+  height: 30px;
   padding: 0 16px;
   border-radius: 20px;
   background: #302d2c;
   color: white;
-  font-size: 13px;
-}
-.guestbook .count {
-  margin: 28px 2px 10px;
   font-size: 12px;
-  color: #84817f;
 }
-#guest-list {
-  display: grid;
-  gap: 10px;
+.tile.tally {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
-.guestbook .who {
+.tally strong {
+  font-size: clamp(40px, 5vw, 64px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.tally p {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.tile.note {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+}
+.tile.note.wide {
+  grid-column: span 2;
+}
+.note p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #2c2927;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note .who {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
-.guestbook .who strong {
-  font-size: 14px;
+.note .who strong {
+  font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.guestbook .who time {
+.note .who time {
   font-size: 11px;
   color: #84817f;
   font-variant-numeric: tabular-nums;
 }
-.guestbook .who button {
+.note .who button {
   margin-left: auto;
   font-size: 11px;
   color: #b3402e;
 }
-.guestbook .note p {
-  font-size: 14px;
-  color: #393532;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+@media (max-width: 780px) {
+  .tile.compose,
+  .tile.note.wide {
+    grid-column: 1 / -1;
+  }
 }
 footer.site {
   display: flex;
