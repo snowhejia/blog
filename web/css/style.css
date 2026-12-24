@@ -1118,26 +1118,30 @@ svg.icon {
   width: 22px;
   height: 22px;
 }
-/* --- diary: the day's picture sits to the right of the text --- */
+/* --- diary: the day's picture is a tilted square in the bottom-right corner --- */
 .diary .entry {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 12px;
 }
 .diary .entry textarea {
   flex: 1;
   min-width: 0;
 }
+.diary .entry:has(figure:not([hidden])) textarea {
+  margin-right: 196px; /* keep the text clear of the picture */
+}
 .diary figure {
-  position: relative;
-  flex: none;
-  height: 100%;
-  max-width: 42%;
+  position: absolute;
+  top: 30%;
+  right: -12px;
+  width: 190px;
   aspect-ratio: 1;
   margin: 0;
   border-radius: 6px;
   overflow: hidden;
+  transform: rotate(8deg);
+  box-shadow: -5px 5px 8px #0002;
 }
 .diary figure img {
   display: block;
@@ -1147,8 +1151,8 @@ svg.icon {
 }
 .diary figure .del {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  left: 6px;
   width: 22px;
   height: 22px;
   padding: 0;
@@ -1170,4 +1174,13 @@ svg.icon {
 body:not(.admin) .diary nav .pick,
 body:not(.admin) .diary figure .del {
   display: none;
+}
+@media (max-width: 520px) {
+  .diary figure {
+    top: 38%;
+    width: 120px;
+  }
+  .diary .entry:has(figure:not([hidden])) textarea {
+    margin-right: 118px;
+  }
 }
