@@ -108,7 +108,7 @@ function renderFriends() {
   card.href = friend.url;
   setImage($('img', card), friend.avatar);
   $('strong', card).textContent = friend.name;
-  $('.who p', card).textContent = friend.description || '';
+  $('.about', card).textContent = friend.description || '';
   let host = friend.url;
   try {
     host = new URL(friend.url, location.href).host.replace(/^www\./, '');
