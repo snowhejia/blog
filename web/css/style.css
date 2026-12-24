@@ -1293,22 +1293,6 @@ footer.site a:hover {
   color: white;
   font-size: 12px;
 }
-.tile.tally {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.tally strong {
-  font-size: clamp(40px, 5vw, 64px);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -2px;
-  font-variant-numeric: tabular-nums;
-}
-.tally p {
-  margin-top: 6px;
-  font-size: 12px;
-}
 .tile.note {
   display: flex;
   flex-direction: column;

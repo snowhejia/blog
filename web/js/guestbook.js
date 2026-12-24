@@ -1,9 +1,7 @@
 // Guestbook page: lists messages, posts new ones, and lets the admin delete.
 const $ = (selector) => document.querySelector(selector);
 const grid = $('#guest-grid'),
-  status = $('#guest-status'),
-  count = $('#guest-count'),
-  latest = $('#guest-latest');
+  status = $('#guest-status');
 let admin = false,
   messages = [];
 
@@ -29,8 +27,6 @@ const when = (t) =>
 
 // Each message is a tile in the grid; longer ones take two columns.
 function draw() {
-  count.textContent = messages.length;
-  latest.textContent = messages.length ? 'Latest on ' + when(messages[0].at) : 'No messages yet. Be the first.';
   grid.querySelectorAll('.note').forEach((el) => el.remove());
   grid.append(
     ...messages.map((m) => {
@@ -92,4 +88,4 @@ api('GET', '/api/guestbook')
     messages = data.messages;
     draw();
   })
-  .catch((error) => (latest.textContent = 'Could not load the messages. ' + error.message));
+  .catch((error) => (status.textContent = 'Could not load the messages. ' + error.message));
