@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hejia Chen</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main>
+<header>
+<button class="edit" data-edit="profile" aria-label="Edit profile" title="Edit profile">✎</button>
+<div class="avatar"><img alt="" width="115" height="115"></div>
+<h1><b></b> <span></span></h1>
+<div class="bio"></div>
+<div class="row">
+<div class="voice" hidden><button aria-label="Play the voice introduction">▶</button><div id="wave"></div><time>0:00</time></div>
+<div class="status"></div>
+</div>
+</header>
+<div class="grid">
+
+<article class="tasks" aria-label="Task board"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM8 12l3 3 5-6"/></svg>Task Board</div>
+<ul aria-label="Tasks"></ul>
+<p class="empty">Nothing to do yet.</p>
+<form><input id="task-new" aria-label="Add a task" placeholder="Add a task…" autocomplete="off" maxlength="80"></form></article>
+
+<article class="music"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 13h5v7H3zM16 13h5v7h-5z"/></svg>What I’m listening to</div>
+<button class="edit" data-edit="playlist" aria-label="Edit playlist" title="Edit playlist">✎</button>
+<button class="cover art" title="Play or pause" aria-label="Play or pause"><img alt=""></button>
+<div class="track"><strong></strong><p></p>
+<div class="seek"><input type="range" aria-label="Track position" value="0" step="0.01" style="--pct:0%"><time>00:00</time></div>
+<div class="controls"><button aria-label="Previous track">◀◀</button><button title="Play" aria-label="Play or pause">▶</button><button aria-label="Next track">▶▶</button><button aria-label="Mute"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 9h5l7-6v18l-7-6H2Z"/><path d="M17 9q3 3 0 6m3-9q5 6 0 12"/></svg></button></div></div></article>
+
+<a class="card book" target="_blank" rel="noopener"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8M10 8.5l5 2.5-5 2.5z"/></svg>What I’m watching</div>
+<button class="edit" data-edit="watching" aria-label="Edit watching card" title="Edit this card">✎</button>
+<strong></strong><p></p><div class="poster"><img alt=""></div></a>
+
+<a class="card map" target="_blank" rel="noopener"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22Q4 14 4 10a8 8 0 1 1 16 0q0 4-8 12M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Map</div>
+<button class="edit" data-edit="map" aria-label="Edit map card" title="Edit this card">✎</button>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" fill="none" stroke="none" class="harbour" aria-hidden="true">
+<defs><pattern id="roads0" width="14" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-27)"><rect width="100%" height="100%" fill="#e4e4e1"/><rect width="14" height="22" fill="#e4e4e1" stroke="white" stroke-width="1.65"/><path d="M5.88 0v22 M0 13.86h14" stroke="#fafaf8" stroke-width=".75"/></pattern><pattern id="roads1" width="11" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(13)"><rect width="100%" height="100%" fill="#e4e4e1"/><rect width="11" height="20" fill="#e4e4e1" stroke="white" stroke-width="1.65"/><path d="M4.62 0v20 M0 12.6h11" stroke="#fafaf8" stroke-width=".75"/></pattern><pattern id="roads2" width="17" height="23" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><rect width="100%" height="100%" fill="#e4e4e1"/><rect width="17" height="23" fill="#e4e4e1" stroke="white" stroke-width="1.65"/><path d="M7.14 0v23 M0 14.49h17" stroke="#fafaf8" stroke-width=".75"/></pattern><pattern id="roads3" width="17" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)"><rect width="100%" height="100%" fill="#e4e4e1"/><rect width="17" height="18" fill="#e4e4e1" stroke="white" stroke-width="1.65"/><path d="M7.14 0v18 M0 11.34h17" stroke="#fafaf8" stroke-width=".75"/></pattern><pattern id="roads4" width="15" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(26)"><rect width="100%" height="100%" fill="#e4e4e1"/><rect width="15" height="24" fill="#e4e4e1" stroke="white" stroke-width="1.65"/><path d="M6.3 0v24 M0 15.120000000000001h15" stroke="#fafaf8" stroke-width=".75"/></pattern><clipPath id="shore">
+<path d="M0 0H300V18L263 25 241 14 226 39 190 20 185 31 204 51 187 63 155 46 138 52 113 34 117 22 97 18 95 44 88 53 82 40 55 36 45 23 30 34 33 57 14 64 0 49Z"/>
+<path d="M0 78L34 61 69 76 92 74 83 92 48 109 33 102 0 122Z"/>
+<path d="M0 160L25 130 70 119 96 99 107 106 105 149 87 165 59 157 85 183 111 159 118 131 116 90 130 74 149 80 145 105 156 108 168 78 174 85 169 102 189 119 201 116 200 96 213 106 217 143 227 154 241 108 250 104 249 149 256 151 278 96 285 95 275 132 300 118V300H0V207L49 183 15 189 0 179Z"/>
+</clipPath></defs>
+<rect width="300" height="300" fill="#bfced5"/>
+<g clip-path="url(#shore)">
+<rect width="300" height="300" fill="url(#roads0)"/>
+<path d="M0 54L83 92 114 194 0 270Z" fill="url(#roads2)"/>
+<path d="M110 59L206 70 165 258 79 223Z" fill="url(#roads1)"/>
+<path d="M178 222L300 181V300H143Z" fill="url(#roads3)"/>
+<path d="M0 226L95 202 148 300H0Z" fill="url(#roads4)"/>
+<path fill="#cdd9cf" d="M171 98L220 91 206 148 168 142 160 122ZM157 165L175 169 165 207 147 202ZM22 246L49 234 59 250 33 266ZM245 267L300 242V300H263ZM48 121L68 115 79 129 58 136Z"/>
+<g stroke="white" stroke-width="2.5" stroke-linejoin="round">
+<path d="M-5 102L57 74 70 85 90 79M29 121L15 86M0 42L83 14 126 23 131 0M146 3L152 28 190 48 226 18 302 10M185 0L163 31M59 0L97 53"/>
+<path d="M107 102L49 149 14 163 0 163M63 139L91 175 83 195 49 178 30 143M76 164L105 137M0 244L83 195 112 201 177 216 217 206 253 211 301 190M0 269L82 217 123 242 137 296M5 300L63 270 99 217M183 110L158 209 142 245 212 301M300 151L240 182 207 193 184 178 168 173M166 200L218 235 300 215M285 97L244 192 245 229 234 300M210 300L207 233 181 205 202 149 221 162 252 121M103 300L131 246 169 262 240 254 301 241"/>
+<path d="M122 87L133 108 103 228M158 103L126 237M115 112L215 134M103 190L175 207M136 79L140 103 114 223 121 242 141 256"/>
+</g>
+<path stroke="#cfceca" stroke-width="5" d="M-2 284L91 232Q104 226 116 237L173 300M174 218L225 220 275 202 304 201"/>
+<path stroke="white" stroke-width="3" d="M-2 284L91 232Q104 226 116 237L173 300M174 218L225 220 275 202 304 201"/>
+</g>
+<path d="M142 15L137 102 124 139M88 157L129 164" stroke="#a8b2b7" stroke-width="4.4"/>
+<path d="M142 15L137 102 124 139M88 157L129 164" stroke="white" stroke-width="2.7"/>
+<g font-size="9" font-family="Arial,sans-serif" fill="#767f82" text-anchor="middle"><text x="50" y="92">Balmain</text><text x="57" y="221">Glebe</text><text x="239" y="247">Darlinghurst</text><text x="186" y="36">Kirribilli</text></g>
+</svg>
+<strong></strong><small></small></a>
+
+<article class="photo" data-module="photo"><button class="edit" data-edit="photo" aria-label="Edit photo" title="Edit this card">✎</button><img alt=""><span></span></article>
+
+<article class="diary" aria-label="My diary">
+<div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M2 8h4M2 16h4M11 8h6M11 12h5"/></svg>My Diary</div>
+<nav aria-label="Diary dates"><button class="prev" aria-label="Previous day">‹</button><button class="today">Today</button><button class="next" aria-label="Next day">›</button></nav>
+<label class="day"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4"/></svg><input type="date" aria-label="Choose a date"></label>
+<textarea aria-label="Diary entry" autocomplete="off" readonly></textarea>
+<footer><output aria-live="polite"></output></footer>
+</article>
+
+<article class="photo gallery" data-module="illustration"><button class="edit" data-edit="illustration" aria-label="Edit illustration" title="Edit this card">✎</button><img alt=""><span></span></article>
+
+<article class="murmur" aria-label="Murmurs"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H10l-5 4v-4H4zM8 9h8M8 12h5"/></svg>Murmurs</div>
+<button class="del" aria-label="Delete this murmur" title="Delete this murmur">×</button>
+<p class="say" tabindex="0"></p><small class="meta"></small>
+<p class="empty">Nothing murmured yet.</p>
+<form><input id="murmur-new" aria-label="Write a murmur" placeholder="What’s on your mind?" autocomplete="off" maxlength="200"></form></article>
+
+<article class="quotes none" aria-label="My excerpts"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17V11q0-5 5-5M9 12H4v5h5zM14 17V11q0-5 5-5M19 12h-5v5h5z"/></svg>My Excerpts</div>
+<blockquote tabindex="0"></blockquote><cite></cite>
+<p class="empty">No excerpts yet.</p>
+<form><input id="quote-new" aria-label="Add an excerpt" placeholder="Excerpt — source" autocomplete="off" maxlength="480"><button type="button" class="del" aria-label="Delete the excerpt shown" title="Delete the excerpt shown">×</button></form></article>
+
+</div>
+</main>
+
+<dialog id="admin" class="sheet" aria-labelledby="admin-title"><form method="dialog">
+<h2 id="admin-title"></h2><p></p>
+<input id="admin-pass" type="password" aria-label="Admin password" placeholder="Password" autocomplete="current-password">
+<div class="err" role="alert"></div>
+<menu><button type="button" class="cancel">Cancel</button><button type="submit" class="go"></button></menu>
+</form></dialog>
+
+<dialog id="editor" class="sheet wide" aria-labelledby="editor-title"><form method="dialog">
+<h2 id="editor-title"></h2>
+<div class="fields"></div>
+<div class="err" role="alert"></div>
+<menu><button type="button" class="cancel">Cancel</button><button type="submit" class="go">Save</button></menu>
+</form></dialog>
+
+<div id="toast" role="status" hidden></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

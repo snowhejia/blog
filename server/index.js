@@ -1,0 +1,196 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { createStore } from './store.js';
+import { saveUpload, presignedUrl, linkSeconds, usesBucket } from './storage.js';
+import { defaultSettings, defaultExcerpts } from './defaults.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = process.env.PORT || 3000;
+const PROD = process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT);
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SESSION_DAYS = 30;
+
+const store = createStore(root);
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+/* ---------- admin session: a signed, HttpOnly cookie ---------- */
+const sign = (value) => crypto.createHmac('sha256', SESSION_SECRET).update(value).digest('base64url');
+const same = (a, b) => {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+function isAdmin(req) {
+  const raw = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith('sid='));
+  if (!raw) return false;
+  const [expires, mac] = raw.slice(4).split('.');
+  return Boolean(expires && mac) && Number(expires) > Date.now() && same(mac, sign(expires));
+}
+function setSession(res, on) {
+  const expires = String(Date.now() + SESSION_DAYS * 864e5);
+  const value = on ? `${expires}.${sign(expires)}` : '';
+  res.setHeader('Set-Cookie', `sid=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${on ? SESSION_DAYS * 86400 : 0}${PROD ? '; Secure' : ''}`);
+}
+const adminOnly = (req, res, next) => (isAdmin(req) ? next() : res.status(401).json({ error: 'Log in as admin first.' }));
+
+const attempts = new Map(); // ip -> [timestamps] of recent failed logins
+function tooManyAttempts(ip) {
+  const recent = (attempts.get(ip) || []).filter((t) => t > Date.now() - 10 * 60e3);
+  attempts.set(ip, recent);
+  return recent.length >= 8;
+}
+
+/* ---------- helpers ---------- */
+const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
+const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const idOf = (req) => Number.parseInt(req.params.id, 10);
+const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const SECTIONS = Object.keys(defaultSettings);
+
+async function settings() {
+  const saved = (await store.getDoc('settings')) || {};
+  return Object.fromEntries(SECTIONS.map((k) => [k, saved[k] ?? defaultSettings[k]]));
+}
+
+/* ---------- API ---------- */
+const api = express.Router();
+api.use(express.json({ limit: '100kb' }));
+api.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+
+api.get('/health', (req, res) => res.json({ ok: true }));
+
+api.get('/state', wrap(async (req, res) => {
+  res.json({
+    admin: isAdmin(req),
+    settings: await settings(),
+    tasks: await store.list('task'),
+    murmur: await store.latest('murmur'),
+    excerpts: await store.list('excerpt'),
+  });
+}));
+
+api.post('/login', wrap(async (req, res) => {
+  if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'ADMIN_PASSWORD is not set on the server.' });
+  if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Too many attempts. Try again in 10 minutes.' });
+  if (!same(sign(String(req.body?.password ?? '')), sign(ADMIN_PASSWORD))) {
+    attempts.get(req.ip).push(Date.now());
+    return res.status(401).json({ error: 'Wrong password.' });
+  }
+  setSession(res, true);
+  res.json({ admin: true });
+}));
+api.post('/logout', (req, res) => { setSession(res, false); res.json({ admin: false }); });
+
+// Site settings: one section per editable module (profile, playlist, watching...).
+api.put('/settings/:section', adminOnly, wrap(async (req, res) => {
+  const { section } = req.params;
+  if (!SECTIONS.includes(section)) return res.status(404).json({ error: 'Unknown section.' });
+  const value = req.body?.value;
+  if (value === null || typeof value !== 'object' || Array.isArray(value) !== Array.isArray(defaultSettings[section]))
+    return res.status(400).json({ error: 'Wrong shape for this section.' });
+  const saved = (await store.getDoc('settings')) || {};
+  saved[section] = value;
+  await store.setDoc('settings', saved);
+  res.json({ value });
+}));
+
+// Tasks
+api.post('/tasks', adminOnly, wrap(async (req, res) => {
+  const t = text(req.body?.text, 80);
+  if (!t) return res.status(400).json({ error: 'Task text is empty.' });
+  res.json(await store.add('task', { text: t, done: false }));
+}));
+api.patch('/tasks/:id', adminOnly, wrap(async (req, res) => {
+  const item = await store.patch('task', idOf(req), { done: Boolean(req.body?.done) });
+  item ? res.json(item) : res.status(404).json({ error: 'Task not found.' });
+}));
+api.delete('/tasks/:id', adminOnly, wrap(async (req, res) => {
+  res.json({ ok: await store.remove('task', idOf(req)) });
+}));
+
+// Murmurs: the page only shows the latest one.
+api.post('/murmurs', adminOnly, wrap(async (req, res) => {
+  const t = text(req.body?.text, 200);
+  if (!t) return res.status(400).json({ error: 'Murmur is empty.' });
+  await store.add('murmur', { text: t });
+  res.json({ murmur: await store.latest('murmur') });
+}));
+api.delete('/murmurs/:id', adminOnly, wrap(async (req, res) => {
+  await store.remove('murmur', idOf(req));
+  res.json({ murmur: await store.latest('murmur') });
+}));
+
+// Excerpts
+api.post('/excerpts', adminOnly, wrap(async (req, res) => {
+  const t = text(req.body?.text, 400);
+  if (!t) return res.status(400).json({ error: 'Excerpt is empty.' });
+  res.json(await store.add('excerpt', { text: t, source: text(req.body?.source, 80) }));
+}));
+api.delete('/excerpts/:id', adminOnly, wrap(async (req, res) => {
+  res.json({ ok: await store.remove('excerpt', idOf(req)) });
+}));
+
+// Diary: one entry per calendar day.
+api.get('/diary/:day', wrap(async (req, res) => {
+  if (!isDay(req.params.day)) return res.status(400).json({ error: 'Bad date.' });
+  res.json({ text: (await store.getDoc('diary:' + req.params.day))?.text ?? '' });
+}));
+api.put('/diary/:day', adminOnly, wrap(async (req, res) => {
+  if (!isDay(req.params.day)) return res.status(400).json({ error: 'Bad date.' });
+  const t = typeof req.body?.text === 'string' ? req.body.text.slice(0, 20000) : '';
+  if (t.trim()) await store.setDoc('diary:' + req.params.day, { text: t });
+  else await store.delDoc('diary:' + req.params.day);
+  res.json({ ok: true });
+}));
+
+// Uploads: the browser sends the raw file; the reply is the URL to store in settings.
+const UPLOAD_TYPES = {
+  'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
+  'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac',
+  'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm',
+};
+api.post('/upload', adminOnly, express.raw({ type: Object.keys(UPLOAD_TYPES), limit: '40mb' }), wrap(async (req, res) => {
+  const type = (req.headers['content-type'] || '').split(';')[0];
+  const ext = UPLOAD_TYPES[type];
+  if (!ext || !Buffer.isBuffer(req.body) || !req.body.length)
+    return res.status(400).json({ error: 'Upload a PNG, JPEG, WebP or GIF image, or an audio file.' });
+  const key = `uploads/${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+  res.json({ url: await saveUpload(root, key, req.body, type) });
+}));
+
+api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
+api.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File is too large (40 MB max).' });
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong on the server.' });
+});
+
+app.use('/api', api);
+if (usesBucket) {
+  // The bucket is private: send the browser to a presigned link, and let it
+  // reuse that redirect until shortly before the link expires.
+  app.get('/uploads/:name', wrap(async (req, res) => {
+    if (!/^[a-z0-9-]+\.[a-z0-9]+$/.test(req.params.name)) return res.sendStatus(404);
+    res.setHeader('Cache-Control', `private, max-age=${linkSeconds - 600}`);
+    res.redirect(302, await presignedUrl('uploads/' + req.params.name));
+  }));
+} else {
+  app.use('/uploads', express.static(path.join(root, 'uploads'), { maxAge: '365d', immutable: true }));
+}
+app.use(express.static(path.join(root, 'web'), { maxAge: PROD ? '10m' : 0 }));
+
+/* ---------- start ---------- */
+await store.init();
+if (!(await store.getDoc('seeded'))) {
+  for (const excerpt of defaultExcerpts) await store.add('excerpt', excerpt);
+  await store.setDoc('seeded', { at: Date.now() });
+}
+app.listen(PORT, () => {
+  console.log(`Site running on port ${PORT} (data: ${store.name}; uploads: ${usesBucket ? 'bucket' : 'local disk'})`);
+  if (!ADMIN_PASSWORD) console.warn('ADMIN_PASSWORD is not set: admin login is disabled.');
+  if (!process.env.SESSION_SECRET) console.warn('SESSION_SECRET is not set: admin sessions end whenever the server restarts.');
+});

@@ -1,0 +1,724 @@
+// Hejia's personal site: front end.
+// All content comes from the server (/api/state). In admin mode every module
+// can be edited in place; see EDITORS below for the editable fields.
+const $ = (selector, el = document) => el.querySelector(selector);
+let state;
+let music;
+const wave = $('#wave');
+
+const isAdmin = () => document.body.classList.contains('admin');
+// Only allow links and media that are site-relative or http(s).
+const safeUrl = (u) => (/^(https?:\/\/|\/(?!\/))/.test(u || '') ? u : '');
+// Shows an image, or hides the element when there is none yet.
+function setImage(img, url) {
+  const src = safeUrl(url);
+  src ? (img.src = src) : img.removeAttribute('src');
+  img.hidden = !src;
+}
+
+async function api(method, url, body) {
+  const isFile = body instanceof Blob;
+  const res = await fetch(url, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': isFile ? body.type : 'application/json' },
+    body: body === undefined ? undefined : isFile ? body : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ').');
+  return data;
+}
+
+let toastTimer;
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 4000);
+}
+// Runs an action and shows its error, if any, instead of failing silently.
+const attemptSave =
+  (fn) =>
+  async (...args) => {
+    try {
+      await fn(...args);
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+
+/* ---------- modules that only display settings ---------- */
+function renderProfile() {
+  const p = state.settings.profile;
+  setImage($('.avatar img'), p.avatar);
+  $('.avatar').hidden = !safeUrl(p.avatar);
+  $('h1 b').textContent = p.headline || '';
+  $('h1 span').textContent = p.tagline || '';
+  $('.bio').replaceChildren(
+    ...(p.bio || []).map((line) => {
+      const row = document.createElement('p'),
+        icon = document.createElement('span'),
+        text = document.createElement('span');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = line.icon || '';
+      text.textContent = line.text || '';
+      row.append(icon, text);
+      return row;
+    }),
+  );
+  $('.status').textContent = p.status || '';
+  $('.status').hidden = !p.status;
+  $('.voice').hidden = !safeUrl(p.voice);
+  document.title = (p.headline || '').replace(/^Hi,?\s+I[’']m\s+/i, '').split(/\s[—-]\s/)[0] || 'Home';
+}
+function renderWatching() {
+  const w = state.settings.watching,
+    card = $('.book');
+  $('strong', card).textContent = w.title || '';
+  $('p', card).textContent = w.subtitle || '';
+  setImage($('.poster img'), w.poster);
+  $('.poster').hidden = !safeUrl(w.poster);
+  safeUrl(w.link) ? (card.href = w.link) : card.removeAttribute('href');
+}
+function renderMap() {
+  const m = state.settings.map,
+    card = $('a.map');
+  $('strong', card).textContent = m.city || '';
+  $('small', card).textContent = m.country || '';
+  $('small', card).hidden = !m.country;
+  safeUrl(m.link) ? (card.href = m.link) : card.removeAttribute('href');
+}
+function renderPicture(name) {
+  const data = state.settings[name],
+    card = $('[data-module="' + name + '"]');
+  setImage($('img', card), data.image);
+  $('img', card).alt = data.caption || '';
+  $('span', card).textContent = data.caption || '';
+  $('span', card).hidden = !data.caption;
+}
+const RENDER = {
+  profile: renderProfile,
+  watching: renderWatching,
+  map: renderMap,
+  photo: () => renderPicture('photo'),
+  illustration: () => renderPicture('illustration'),
+  playlist: () => location.reload(), // the player reads the playlist once, at start
+};
+
+/* ---------- task board ---------- */
+function initTasks() {
+  const list = $('.tasks ul'),
+    input = $('#task-new');
+  let tasks = state.tasks;
+  function draw() {
+    list.replaceChildren(
+      ...tasks.map((t) => {
+        const li = document.createElement('li'),
+          check = document.createElement('button'),
+          text = document.createElement('span'),
+          del = document.createElement('button');
+        li.className = t.done ? 'done' : '';
+        check.className = 'check';
+        check.textContent = t.done ? '✓' : '';
+        check.setAttribute('aria-label', (t.done ? 'Mark as not done: ' : 'Mark as done: ') + t.text);
+        check.onclick = attemptSave(async () => {
+          if (!isAdmin()) return;
+          Object.assign(t, await api('PATCH', '/api/tasks/' + t.id, { done: !t.done }));
+          draw();
+        });
+        text.textContent = t.text;
+        del.className = 'del';
+        del.textContent = '×';
+        del.setAttribute('aria-label', 'Delete task: ' + t.text);
+        del.onclick = attemptSave(async () => {
+          await api('DELETE', '/api/tasks/' + t.id);
+          tasks = tasks.filter((x) => x !== t);
+          draw();
+        });
+        li.append(check, text, del);
+        return li;
+      }),
+    );
+  }
+  $('.tasks form').onsubmit = attemptSave(async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    tasks.push(await api('POST', '/api/tasks', { text }));
+    draw();
+    list.scrollTop = list.scrollHeight;
+  });
+  draw();
+}
+
+/* ---------- murmurs: only the latest one is shown ---------- */
+function initMurmurs() {
+  const card = $('.murmur'),
+    say = $('.murmur .say'),
+    meta = $('.murmur .meta'),
+    input = $('#murmur-new');
+  let latest = state.murmur;
+  const when = (t) =>
+    new Date(t).toLocaleString('en-AU', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+  function draw() {
+    card.classList.toggle('none', !latest);
+    if (!latest) return;
+    say.textContent = latest.text;
+    say.scrollTop = 0;
+    meta.textContent = when(latest.at);
+  }
+  $('.murmur .del').onclick = attemptSave(async () => {
+    if (!latest) return;
+    latest = (await api('DELETE', '/api/murmurs/' + latest.id)).murmur;
+    draw();
+  });
+  $('.murmur form').onsubmit = attemptSave(async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    latest = (await api('POST', '/api/murmurs', { text })).murmur;
+    draw();
+  });
+  draw();
+}
+
+/* ---------- excerpts: one at a time, click the text for the next ---------- */
+function initQuotes() {
+  const card = $('.quotes'),
+    body = $('.quotes blockquote'),
+    cite = $('.quotes cite'),
+    input = $('#quote-new');
+  let items = state.excerpts,
+    at = 0;
+  function draw() {
+    card.classList.toggle('none', !items.length);
+    if (!items.length) return;
+    at = (at + items.length) % items.length;
+    const x = items[at];
+    body.textContent = x.text;
+    body.scrollTop = 0;
+    cite.textContent = x.source ? '— ' + x.source + ' —' : '';
+    body.style.cursor = items.length > 1 ? 'pointer' : '';
+    body.title = items.length > 1 ? 'Next excerpt' : '';
+  }
+  body.onclick = () => {
+    if (items.length > 1) {
+      at++;
+      draw();
+    }
+  };
+  body.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      body.onclick();
+    }
+  };
+  $('.quotes form .del').onclick = attemptSave(async () => {
+    if (!items.length) return;
+    await api('DELETE', '/api/excerpts/' + items[at].id);
+    items.splice(at, 1);
+    draw();
+  });
+  $('.quotes form').onsubmit = attemptSave(async (e) => {
+    e.preventDefault();
+    const raw = input.value.trim();
+    if (!raw) return;
+    // "Excerpt — source": everything after the last dash is the source.
+    const cut = Math.max(raw.lastIndexOf('—'), raw.lastIndexOf(' - '));
+    const text = (cut > 0 ? raw.slice(0, cut) : raw).trim() || raw;
+    const source =
+      cut > 0
+        ? raw
+            .slice(cut)
+            .replace(/^[—\-\s]+/, '')
+            .trim()
+        : '';
+    input.value = '';
+    items.push(await api('POST', '/api/excerpts', { text, source }));
+    at = items.length - 1;
+    draw();
+  });
+  draw();
+}
+
+/* ---------- diary: one entry per day, saved as you type ---------- */
+function initDiary() {
+  const q = (sel) => $('.diary ' + sel),
+    box = q('textarea'),
+    date = q('input'),
+    status = q('output');
+  const stamp = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  let timer,
+    dirty = false,
+    shown = 0;
+  async function save() {
+    clearTimeout(timer);
+    if (!dirty) return;
+    dirty = false;
+    const day = date.value,
+      text = box.value;
+    status.textContent = 'Saving…';
+    try {
+      await api('PUT', '/api/diary/' + day, { text });
+      if (!dirty && date.value === day) status.textContent = text.trim() ? 'Saved' : '';
+    } catch (error) {
+      dirty = true;
+      status.textContent = 'Unsaved';
+      toast(error.message);
+    }
+  }
+  async function show(day) {
+    await save();
+    const turn = ++shown;
+    date.value = day;
+    q('.day span').textContent = new Date(day + 'T12:00:00').toLocaleDateString('en-AU', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    box.value = '';
+    status.textContent = '';
+    try {
+      const entry = await api('GET', '/api/diary/' + day);
+      if (turn !== shown) return; // a newer date was picked meanwhile
+      box.value = entry.text;
+      box.scrollTop = 0;
+      status.textContent = entry.text ? 'Saved' : '';
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+  const move = (n) => {
+    const d = new Date(date.value + 'T12:00:00');
+    d.setDate(d.getDate() + n);
+    show(stamp(d));
+  };
+  q('.prev').onclick = () => move(-1);
+  q('.next').onclick = () => move(1);
+  q('.today').onclick = () => show(stamp(new Date()));
+  date.onchange = () => show(date.value || stamp(new Date()));
+  box.oninput = () => {
+    dirty = true;
+    status.textContent = 'Typing…';
+    clearTimeout(timer);
+    timer = setTimeout(save, 700);
+  };
+  box.onblur = save;
+  box.readOnly = !isAdmin();
+  box.placeholder = isAdmin() ? 'What would you like to remember?' : '';
+  show(stamp(new Date()));
+}
+
+/* ---------- admin: hidden login, and an editor for every module ---------- */
+// What can be edited in each module. Types: text (default), textarea, image, audio, list.
+const EDITORS = {
+  profile: {
+    title: 'Profile',
+    fields: [
+      { key: 'avatar', label: 'Profile picture', type: 'image' },
+      { key: 'headline', label: 'Headline', type: 'textarea' },
+      { key: 'tagline', label: 'Tagline (the grey line)' },
+      {
+        key: 'bio',
+        label: 'Bio lines',
+        type: 'list',
+        item: 'line',
+        fields: [
+          { key: 'icon', label: 'Emoji' },
+          { key: 'text', label: 'Text' },
+        ],
+      },
+      { key: 'status', label: 'Status pill (leave empty to hide)' },
+      { key: 'voice', label: 'Voice introduction (leave empty to hide)', type: 'audio' },
+    ],
+  },
+  playlist: {
+    title: 'Playlist',
+    list: {
+      label: 'Tracks',
+      item: 'track',
+      fields: [
+        { key: 'title', label: 'Title' },
+        { key: 'artist', label: 'Artist' },
+        { key: 'cover', label: 'Cover', type: 'image' },
+        { key: 'src', label: 'Audio', type: 'audio' },
+      ],
+    },
+  },
+  watching: {
+    title: 'What I’m watching',
+    fields: [
+      { key: 'title', label: 'Title (a new line breaks the title)', type: 'textarea' },
+      { key: 'subtitle', label: 'Subtitle' },
+      { key: 'poster', label: 'Poster', type: 'image' },
+      { key: 'link', label: 'Link when the card is clicked' },
+    ],
+  },
+  map: {
+    title: 'Map',
+    fields: [
+      { key: 'city', label: 'City' },
+      { key: 'country', label: 'Country' },
+      { key: 'link', label: 'Link when the card is clicked' },
+    ],
+  },
+  photo: {
+    title: 'Photo',
+    fields: [
+      { key: 'image', label: 'Photo', type: 'image' },
+      { key: 'caption', label: 'Caption' },
+    ],
+  },
+  illustration: {
+    title: 'Illustration',
+    fields: [
+      { key: 'image', label: 'Illustration', type: 'image' },
+      { key: 'caption', label: 'Caption' },
+    ],
+  },
+};
+
+let fieldCount = 0;
+// Builds the form control for one field and returns { el, get }.
+function buildField(f, value, compact) {
+  const wrap = document.createElement('div'),
+    id = 'field-' + ++fieldCount;
+  if (f.type === 'list') {
+    const legend = document.createElement('label'),
+      rows = document.createElement('div'),
+      add = document.createElement('button');
+    legend.textContent = f.label;
+    const getters = [];
+    const addRow = (item) => {
+      const set = document.createElement('fieldset'),
+        remove = document.createElement('button');
+      // Rows of one or two short text fields sit on a single line.
+      const compact = f.fields.length <= 2 && f.fields.every((sub) => !sub.type);
+      const parts = f.fields.map((sub) => ({ sub, built: buildField(sub, item[sub.key], compact) }));
+      const entry = () => Object.fromEntries(parts.map((p) => [p.sub.key, p.built.get()]));
+      getters.push(entry);
+      remove.type = 'button';
+      remove.className = 'remove';
+      remove.textContent = compact ? '×' : 'Remove this ' + f.item;
+      remove.setAttribute('aria-label', 'Remove this ' + f.item);
+      set.classList.toggle('compact', compact);
+      remove.onclick = () => {
+        getters.splice(getters.indexOf(entry), 1);
+        set.remove();
+      };
+      set.append(...parts.map((p) => p.built.el), remove);
+      rows.append(set);
+    };
+    (Array.isArray(value) ? value : []).forEach(addRow);
+    add.type = 'button';
+    add.className = 'add';
+    add.textContent = '+ Add a ' + f.item;
+    add.onclick = () => addRow({});
+    wrap.append(legend, rows, add);
+    return { el: wrap, get: () => getters.map((g) => g()) };
+  }
+  const label = document.createElement('label');
+  label.htmlFor = id;
+  label.textContent = f.label;
+  const input = document.createElement(f.type === 'textarea' ? 'textarea' : 'input');
+  input.id = id;
+  input.value = value ?? '';
+  if (compact) {
+    input.placeholder = f.label;
+    input.setAttribute('aria-label', f.label);
+    return { el: input, get: () => input.value.trim() };
+  }
+  if (f.type !== 'image' && f.type !== 'audio') {
+    wrap.append(label, input);
+    return { el: wrap, get: () => input.value.trim() };
+  }
+  // Image or audio: paste a URL (for example from object storage) or upload a file.
+  const row = document.createElement('div'),
+    upload = document.createElement('button'),
+    file = document.createElement('input'),
+    hint = document.createElement('p');
+  row.className = 'pick';
+  hint.className = 'hint';
+  input.placeholder = 'https://… or upload';
+  upload.type = 'button';
+  upload.textContent = 'Upload';
+  file.type = 'file';
+  file.accept = f.type === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*';
+  upload.onclick = () => file.click();
+  file.onchange = async () => {
+    if (!file.files[0]) return;
+    hint.textContent = 'Uploading…';
+    upload.disabled = true;
+    try {
+      input.value = (await api('POST', '/api/upload', file.files[0])).url;
+      hint.textContent = 'Uploaded. Press Save to use it.';
+    } catch (error) {
+      hint.textContent = error.message;
+    }
+    upload.disabled = false;
+    file.value = '';
+  };
+  row.append(input, upload);
+  wrap.append(label, row, hint);
+  return { el: wrap, get: () => input.value.trim() };
+}
+
+function openEditor(section) {
+  const spec = EDITORS[section],
+    dlg = $('#editor'),
+    fields = $('#editor .fields'),
+    err = $('#editor .err');
+  const current = state.settings[section];
+  $('#editor h2').textContent = spec.title;
+  err.textContent = '';
+  let read;
+  if (spec.list) {
+    const built = buildField({ ...spec.list, type: 'list' }, current);
+    fields.replaceChildren(built.el);
+    read = built.get;
+  } else {
+    const parts = spec.fields.map((f) => ({ f, built: buildField(f, current[f.key]) }));
+    fields.replaceChildren(...parts.map((p) => p.built.el));
+    read = () => Object.fromEntries(parts.map((p) => [p.f.key, p.built.get()]));
+  }
+  $('#editor form').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      state.settings[section] = (await api('PUT', '/api/settings/' + section, { value: read() })).value;
+      dlg.close();
+      RENDER[section]();
+    } catch (error) {
+      err.textContent = error.message;
+    }
+  };
+  dlg.showModal();
+}
+
+function initAdmin() {
+  const dlg = $('#admin'),
+    pass = $('#admin-pass'),
+    err = $('#admin .err');
+  document.body.classList.toggle('admin', state.admin);
+  function open() {
+    const out = isAdmin();
+    dlg.dataset.mode = out ? 'out' : 'in';
+    $('#admin h2').textContent = out ? 'Admin mode' : 'Admin login';
+    $('#admin p').textContent = out ? 'You are logged in. Use the ✎ buttons to edit each card.' : 'Enter the password to edit this page.';
+    $('#admin .go').textContent = out ? 'Log out' : 'Log in';
+    pass.hidden = out;
+    pass.value = '';
+    err.textContent = '';
+    dlg.showModal();
+    if (!out) pass.focus();
+  }
+  $('#admin form').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      if (dlg.dataset.mode === 'out') await api('POST', '/api/logout');
+      else await api('POST', '/api/login', { password: pass.value });
+      location.reload();
+    } catch (error) {
+      err.textContent = error.message;
+      pass.select();
+    }
+  };
+  for (const button of document.querySelectorAll('dialog .cancel')) button.onclick = () => button.closest('dialog').close();
+  for (const button of document.querySelectorAll('.edit')) {
+    button.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openEditor(button.dataset.edit);
+    };
+  }
+  // Hidden entrance: click the status pill three times quickly, or press Ctrl/Cmd + Shift + L.
+  let taps = 0,
+    timer;
+  $('.row').addEventListener('click', (e) => {
+    if (!e.target.closest('.status')) return;
+    taps++;
+    clearTimeout(timer);
+    timer = setTimeout(() => (taps = 0), 900);
+    if (taps >= 3) {
+      taps = 0;
+      open();
+    }
+  });
+  addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      open();
+    }
+  });
+}
+
+/* ---------- audio: the voice clip and the music player ---------- */
+function drawWave() {
+  wave.replaceChildren();
+  for (let i = 0; i < 69; i++) {
+    let bar = document.createElement('i');
+    bar.style.height =
+      ([4, 4, 4, 4, 4, 7, 24, 32, 14, 8, 12, 17, 21, 25, 32, 25, 15, 10, 4, 4, 4, 12, 6][i] ||
+        Math.max(3 + Math.abs(Math.sin(i)) * 2, 25 - 9 * Math.abs(i - 38))) + 'px';
+    wave.append(bar);
+  }
+}
+function player(voice) {
+  const audio = new Audio(),
+    file = document.createElement('input'),
+    root = $(voice ? '.voice' : '.track'),
+    buttons = root.querySelectorAll('button'),
+    play = buttons[voice ? 0 : 1],
+    time = root.querySelector('time'),
+    range = $('input[type=range]');
+  file.type = 'file';
+  file.accept = 'audio/*';
+  if (voice && safeUrl(state.settings.profile.voice)) {
+    audio.preload = 'metadata';
+    audio.src = safeUrl(state.settings.profile.voice);
+    audio.onloadedmetadata = () => {
+      const t = Math.round(audio.duration);
+      if (isFinite(t)) time.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    };
+  }
+  file.onchange = () => {
+    const f = file.files[0];
+    if (!f) return;
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    audio.src = URL.createObjectURL(f);
+    if (!voice) {
+      $('.track strong').textContent = f.name.replace(/\.[^.]+$/, '');
+      $('.track p').textContent = 'Local audio';
+    }
+    audio.play().catch(() => (time.textContent = 'Error'));
+  };
+  play.onclick = () => (!audio.src ? file.click() : audio.paused ? audio.play() : audio.pause());
+  audio.onplay = () => {
+    play.textContent = 'Ⅱ';
+    play.title = 'Pause';
+  };
+  audio.onpause = () => {
+    play.textContent = '▶';
+    play.title = 'Play';
+  };
+  audio.ontimeupdate = () => {
+    const t = Math.floor(audio.currentTime),
+      pct = (100 * audio.currentTime) / audio.duration || 0;
+    time.textContent = String(Math.floor(t / 60)).padStart(voice ? 1 : 2, '0') + ':' + String(t % 60).padStart(2, '0');
+    if (voice) Array.from(wave.children).forEach((el, i) => (el.style.background = (i * 100) / 69 < pct ? '#ee8b22' : ''));
+    else {
+      range.value = pct;
+      range.style.setProperty('--pct', pct + '%');
+    }
+  };
+  if (voice) {
+    wave.title = 'Seek';
+    wave.onclick = (e) => {
+      if (audio.duration) audio.currentTime = (audio.duration * (e.clientX - wave.getBoundingClientRect().left)) / wave.clientWidth;
+      else audio.play().catch(() => {});
+    };
+  } else {
+    $('.cover').onclick = () => play.click();
+    range.oninput = () => {
+      range.style.setProperty('--pct', range.value + '%');
+      if (audio.duration) audio.currentTime = (audio.duration * range.value) / 100;
+    };
+
+    buttons[3].onclick = () => {
+      audio.muted = !audio.muted;
+      buttons[3].style.opacity = audio.muted ? 0.35 : 1;
+      buttons[3].setAttribute('aria-pressed', audio.muted);
+    };
+  }
+  if (!voice) {
+    const card = $('.music'),
+      label = $('.track p');
+    let waiting = true;
+    const stopWaiting = () => {
+      waiting = false;
+      document.removeEventListener('click', resume);
+      document.removeEventListener('keydown', resume);
+    };
+    function resume(e) {
+      if (!waiting || e.target.closest('button,a,input,.voice') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.type === 'keydown' && !['Enter', ' '].includes(e.key)) return;
+      attempt();
+    }
+    function attempt() {
+      audio.play().catch((error) => {
+        if (error.name === 'NotAllowedError' && waiting) {
+          document.addEventListener('click', resume);
+          document.addEventListener('keydown', resume);
+          play.title = 'Click to play';
+        } else if (error.name !== 'AbortError') play.title = 'Try playing again';
+      });
+    }
+    audio.addEventListener('playing', stopWaiting);
+    const tracks = state.settings.playlist || [];
+    if (!tracks.length) {
+      $('.track strong').textContent = 'No tracks yet';
+      setImage($('.cover img'), '');
+      label.textContent = '';
+      return audio;
+    }
+    let index = 0;
+    function select(i) {
+      index = (i + tracks.length) % tracks.length;
+      const track = tracks[index];
+      $('.track strong').textContent = track.title;
+      label.textContent = track.artist;
+      setImage($('.cover img'), track.cover);
+      range.value = 0;
+      range.style.setProperty('--pct', '0%');
+      time.textContent = '00:00';
+      audio.src = safeUrl(track.src);
+      attempt();
+    }
+    buttons[0].onclick = () => select(index - 1);
+    buttons[2].onclick = () => select(index + 1);
+    audio.addEventListener('ended', () => select(index + 1));
+    card.addEventListener('click', stopWaiting, { once: true });
+    play.onclick = () => {
+      stopWaiting();
+      if (audio.paused) attempt();
+      else audio.pause();
+    };
+    audio.preload = 'auto';
+    select(0);
+  } else {
+    audio.addEventListener('play', () => {
+      if (music) music.pause();
+    });
+  }
+  return audio;
+}
+
+/* ---------- start ---------- */
+async function start() {
+  try {
+    state = await api('GET', '/api/state');
+  } catch (error) {
+    toast('Could not load the page content. ' + error.message);
+    return;
+  }
+  initAdmin();
+  for (const name of ['profile', 'watching', 'map', 'photo', 'illustration']) RENDER[name]();
+  initTasks();
+  initMurmurs();
+  initQuotes();
+  initDiary();
+  drawWave();
+  music = player(false);
+  player(true);
+}
+start();
