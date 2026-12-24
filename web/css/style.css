@@ -1242,6 +1242,48 @@ footer.site a:hover {
 .guestbook .grid.top {
   margin-bottom: 16px; /* the compose box sits in its own row; messages follow below */
 }
+.mascot {
+  position: relative;
+  grid-column: span 2;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  height: 300px;
+}
+.mascot img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.mascot.editable {
+  cursor: pointer;
+}
+.mascot.empty {
+  align-items: center;
+  justify-content: center;
+  width: 190px;
+  border: 1.5px dashed #c9c5c0;
+  border-radius: 10px;
+  color: #a09c98;
+  font-size: 12px;
+}
+.mascot.empty::after {
+  content: 'Add a picture';
+}
+.mascot .del {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fffffff2;
+  color: #494543;
+  font-size: 13px;
+  line-height: 22px;
+  box-shadow: 0 1px 4px #0002;
+}
 .tile.compose {
   grid-column: span 2;
   min-height: 300px;
@@ -1341,6 +1383,12 @@ footer.site a:hover {
   .tile.compose,
   .tile.note.wide {
     grid-column: 1 / -1;
+  }
+  .mascot {
+    grid-column: 1 / -1;
+    height: 150px;
+    justify-content: flex-end;
+    order: -1; /* on phones the picture sits above the compose box, to the right */
   }
 }
 footer.site {

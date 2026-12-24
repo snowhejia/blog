@@ -136,7 +136,8 @@ api.post('/like', wrap(async (req, res) => {
 const guestPosts = new Map(); // ip -> [timestamps] of recent messages
 api.get('/guestbook', wrap(async (req, res) => {
   const all = await store.list('guest');
-  res.json({ admin: isAdmin(req), total: all.length, messages: all.reverse().slice(0, 200) });
+  const { picture } = (await settings()).message;
+  res.json({ admin: isAdmin(req), picture, total: all.length, messages: all.reverse().slice(0, 200) });
 }));
 api.post('/guestbook', wrap(async (req, res) => {
   // "website" is a hidden field that people never fill in; bots usually do.

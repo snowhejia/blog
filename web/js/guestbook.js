@@ -82,10 +82,58 @@ $('#guest-form').onsubmit = async (e) => {
   button.disabled = false;
 };
 
+// The picture beside the compose box. The admin clicks it to upload or replace it.
+function initMascot(picture) {
+  const box = $('.mascot'),
+    img = $('.mascot img'),
+    del = $('.mascot .del'),
+    picker = document.createElement('input');
+  const show = (url) => {
+    const ok = /^(https?:\/\/|\/(?!\/))/.test(url || '');
+    ok ? (img.src = url) : img.removeAttribute('src');
+    img.hidden = !ok;
+    del.hidden = !ok || !admin;
+    box.hidden = !ok && !admin; // visitors see nothing until a picture is set
+    box.classList.toggle('empty', !ok);
+    box.classList.toggle('editable', admin);
+  };
+  const save = async (url) => {
+    try {
+      await api('PUT', '/api/settings/message', { value: { picture: url } });
+      show(url);
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  };
+  show(picture);
+  if (!admin) return;
+  picker.type = 'file';
+  picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  box.title = 'Change this picture';
+  box.onclick = (e) => e.target !== del && picker.click();
+  del.onclick = () => save('');
+  picker.onchange = async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    status.textContent = 'Uploading the picture…';
+    try {
+      const res = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      await save(data.url);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+    picker.value = '';
+  };
+}
+
 api('GET', '/api/guestbook')
   .then((data) => {
     admin = data.admin;
     messages = data.messages;
     draw();
+    initMascot(data.picture);
   })
   .catch((error) => (status.textContent = 'Could not load the messages. ' + error.message));
