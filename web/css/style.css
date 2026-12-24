@@ -592,6 +592,8 @@ a.map {
   border: 0;
   outline: none;
   background: repeating-linear-gradient(transparent 0 25px, #e5e2df 25px 26px);
+  /* the ruled lines scroll together with the text */
+  background-attachment: local;
 }
 .diary footer {
   justify-content: space-between;
