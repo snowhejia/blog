@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guestbook</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main class="guestbook">
+<a class="back" href="/">← Home</a>
+<h1>Guestbook <span>Say hi, leave a thought, or tell me what you’re building.</span></h1>
+<form id="guest-form">
+<label for="guest-name">Name</label>
+<input id="guest-name" maxlength="40" placeholder="Anonymous" autocomplete="nickname">
+<label for="guest-text">Message</label>
+<textarea id="guest-text" maxlength="500" required placeholder="Write something…"></textarea>
+<input id="guest-website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="send"><output id="guest-status" aria-live="polite"></output><button type="submit">Leave a message</button></div>
+</form>
+<p id="guest-count" class="count"></p>
+<div id="guest-list"></div>
+</main>
+<script src="/js/guestbook.js"></script>
+</body>
+</html>

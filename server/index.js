@@ -77,6 +77,7 @@ api.get('/state', wrap(async (req, res) => {
     admin: isAdmin(req),
     settings: await settings(),
     tasks: await store.list('task'),
+    likes: (await store.getDoc('likes'))?.count ?? 0,
   });
 }));
 
@@ -119,6 +120,38 @@ api.delete('/tasks/:id', adminOnly, wrap(async (req, res) => {
   res.json({ ok: await store.remove('task', idOf(req)) });
 }));
 
+// Likes: a single counter for the whole site. The page remembers in the
+// browser that it has liked; this limit only stops one address from spamming.
+const likeTimes = new Map(); // ip -> [timestamps] of recent likes
+api.post('/like', wrap(async (req, res) => {
+  const recent = (likeTimes.get(req.ip) || []).filter((t) => t > Date.now() - 60 * 60e3);
+  const count = (await store.getDoc('likes'))?.count ?? 0;
+  if (recent.length >= 5) return res.json({ likes: count });
+  likeTimes.set(req.ip, [...recent, Date.now()]);
+  await store.setDoc('likes', { count: count + 1 });
+  res.json({ likes: count + 1 });
+}));
+
+// Guestbook: anyone can leave a short message; only the admin can delete one.
+const guestPosts = new Map(); // ip -> [timestamps] of recent messages
+api.get('/guestbook', wrap(async (req, res) => {
+  const all = await store.list('guest');
+  res.json({ admin: isAdmin(req), total: all.length, messages: all.reverse().slice(0, 200) });
+}));
+api.post('/guestbook', wrap(async (req, res) => {
+  // "website" is a hidden field that people never fill in; bots usually do.
+  if (req.body?.website) return res.json({ ok: true });
+  const message = text(req.body?.text, 500);
+  if (!message) return res.status(400).json({ error: 'Write a message first.' });
+  const recent = (guestPosts.get(req.ip) || []).filter((t) => t > Date.now() - 10 * 60e3);
+  if (recent.length >= 3 && !isAdmin(req)) return res.status(429).json({ error: 'That is a lot of messages. Try again in a few minutes.' });
+  guestPosts.set(req.ip, [...recent, Date.now()]);
+  res.json(await store.add('guest', { name: text(req.body?.name, 40) || 'Anonymous', text: message }));
+}));
+api.delete('/guestbook/:id', adminOnly, wrap(async (req, res) => {
+  res.json({ ok: await store.remove('guest', idOf(req)) });
+}));
+
 // Diary: one entry per calendar day, with an optional picture.
 api.get('/diary/:day', wrap(async (req, res) => {
   if (!isDay(req.params.day)) return res.status(400).json({ error: 'Bad date.' });
@@ -158,6 +191,10 @@ api.use((err, req, res, next) => {
 });
 
 app.use('/api', api);
+app.get('/guestbook', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(root, 'web', 'guestbook.html'));
+});
 if (usesBucket) {
   // The bucket is private: send the browser to a presigned link, and let it
   // reuse that redirect until shortly before the link expires.

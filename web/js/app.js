@@ -926,6 +926,34 @@ function player(voice) {
   return audio;
 }
 
+/* ---------- like button in the footer ---------- */
+function initLike() {
+  const button = $('.like'),
+    count = $('.like span'),
+    key = 'hejia.liked';
+  let liked = false;
+  try {
+    liked = localStorage.getItem(key) === '1';
+  } catch {}
+  const draw = (n) => {
+    count.textContent = n;
+    button.classList.toggle('on', liked);
+    button.setAttribute('aria-pressed', liked);
+    button.title = liked ? 'You liked this page' : 'Like this page';
+  };
+  draw(state.likes);
+  button.onclick = attemptSave(async () => {
+    if (liked) return; // one like per browser
+    liked = true;
+    draw(state.likes + 1);
+    try {
+      localStorage.setItem(key, '1');
+    } catch {}
+    state.likes = (await api('POST', '/api/like')).likes;
+    draw(state.likes);
+  });
+}
+
 /* ---------- start ---------- */
 async function start() {
   try {
@@ -938,6 +966,7 @@ async function start() {
   for (const name of ['profile', 'watching', 'map', 'photo', 'illustration', 'friends']) RENDER[name]();
   initTasks();
   initQuotes();
+  initLike();
   initDiary();
   drawWave();
   music = player(false);

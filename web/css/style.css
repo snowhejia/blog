@@ -1197,3 +1197,168 @@ dialog.sheet .pick .thumb {
 .gallery span {
   bottom: 21px;
 }
+/* --- footer link and the guestbook page --- */
+footer.site {
+  margin-top: 36px;
+  font-size: 13px;
+  color: #84817f;
+}
+footer.site a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid #c9c5c0;
+  padding-bottom: 1px;
+}
+footer.site a:hover {
+  color: #191817;
+  border-color: #191817;
+}
+main.guestbook {
+  max-width: 680px;
+  margin: 0 auto;
+}
+.guestbook .back {
+  font-size: 13px;
+  color: #84817f;
+  text-decoration: none;
+}
+.guestbook .back:hover {
+  color: #191817;
+}
+.guestbook h1 span {
+  font-size: 0.55em;
+  letter-spacing: 0;
+  -webkit-text-stroke: 0;
+  margin-top: 6px;
+}
+.guestbook form,
+.guestbook .note {
+  background: #f6f5f5;
+  border: 1px solid #dad8d5;
+  border-radius: 10px;
+  padding: 16px;
+}
+.guestbook form {
+  box-shadow: 0 18px 22px -8px #4a423722;
+}
+.guestbook label {
+  display: block;
+  margin: 0 2px 4px;
+  font-size: 11px;
+  color: #77716b;
+}
+.guestbook input,
+.guestbook textarea {
+  display: block;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid #dad8d5;
+  border-radius: 12px;
+  background: white;
+  font: inherit;
+  font-size: 14px;
+  color: #191817;
+  outline: none;
+}
+.guestbook textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.guestbook input:focus,
+.guestbook textarea:focus {
+  border-color: #8a8580;
+}
+.guestbook .trap {
+  position: absolute;
+  left: -9999px;
+}
+.guestbook .send {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.guestbook output {
+  font-size: 12px;
+  color: #77716b;
+}
+.guestbook .send button {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: #302d2c;
+  color: white;
+  font-size: 13px;
+}
+.guestbook .count {
+  margin: 28px 2px 10px;
+  font-size: 12px;
+  color: #84817f;
+}
+#guest-list {
+  display: grid;
+  gap: 10px;
+}
+.guestbook .who {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.guestbook .who strong {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.guestbook .who time {
+  font-size: 11px;
+  color: #84817f;
+  font-variant-numeric: tabular-nums;
+}
+.guestbook .who button {
+  margin-left: auto;
+  font-size: 11px;
+  color: #b3402e;
+}
+.guestbook .note p {
+  font-size: 14px;
+  color: #393532;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+footer.site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.like {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid #dedcda;
+  border-radius: 50px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #73706c;
+}
+.like svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.2s ease;
+}
+.like.on {
+  color: #d1483b;
+  border-color: #efc9c4;
+  cursor: default;
+}
+.like.on:hover {
+  filter: none;
+}
+.like.on svg {
+  fill: currentColor;
+  transform: scale(1.12);
+}
