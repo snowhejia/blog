@@ -51,7 +51,9 @@ const attemptSave =
 function renderProfile() {
   const p = state.settings.profile;
   setImage($('.avatar img'), p.avatar);
-  $('.avatar').hidden = !safeUrl(p.avatar);
+  // Visitors see no avatar until one is set; the admin sees a box to click.
+  $('.avatar').hidden = !safeUrl(p.avatar) && !isAdmin();
+  $('.avatar').classList.toggle('empty', !safeUrl(p.avatar));
   $('h1 b').textContent = p.headline || '';
   $('h1 span').textContent = p.tagline || '';
   $('.bio').replaceChildren(
@@ -541,6 +543,22 @@ function initAdmin() {
       openEditor(button.dataset.edit);
     };
   }
+  // Admin shortcut: click the avatar to pick a new picture and save it right away.
+  const avatar = $('.avatar'), picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  avatar.title = 'Change profile picture';
+  avatar.onclick = () => isAdmin() && picker.click();
+  picker.onchange = attemptSave(async () => {
+    if (!picker.files[0]) return;
+    toast('Uploading…');
+    const { url } = await api('POST', '/api/upload', picker.files[0]);
+    picker.value = '';
+    const value = { ...state.settings.profile, avatar: url };
+    state.settings.profile = (await api('PUT', '/api/settings/profile', { value })).value;
+    renderProfile();
+    toast('Profile picture updated.');
+  });
   // Hidden entrance: click the status pill three times quickly, or press Ctrl/Cmd + Shift + L.
   let taps = 0,
     timer;

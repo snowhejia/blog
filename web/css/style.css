@@ -1161,3 +1161,18 @@ dialog.sheet fieldset.compact .remove {
 .music .cover:has(img[hidden]) {
   background: #eae8e8;
 }
+/* --- admin: the avatar is clickable, and shows a box while empty --- */
+body.admin .avatar {
+  cursor: pointer;
+}
+body.admin .avatar.empty {
+  display: grid;
+  place-items: center;
+  height: 115px;
+  border: 1.5px dashed #c9c5c0;
+  color: #a09c98;
+  font-size: 12px;
+}
+body.admin .avatar.empty::after {
+  content: 'Add photo';
+}
