@@ -570,7 +570,11 @@ function initAdmin() {
     button.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      openEditor(button.dataset.edit);
+      try {
+        openEditor(button.dataset.edit);
+      } catch (error) {
+        toast('This editor could not open. Reload the page and try again. (' + error.message + ')');
+      }
     };
   }
   // Admin shortcut: click the avatar to pick a new picture and save it right away.

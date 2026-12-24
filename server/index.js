@@ -168,7 +168,9 @@ if (usesBucket) {
 } else {
   app.use('/uploads', express.static(path.join(root, 'uploads'), { maxAge: '365d', immutable: true }));
 }
-app.use(express.static(path.join(root, 'web'), { maxAge: PROD ? '10m' : 0 }));
+// The page, script and styles change together on every deploy, so browsers
+// must always check for the current version instead of mixing old and new.
+app.use(express.static(path.join(root, 'web'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
 /* ---------- start ---------- */
 await store.init();
