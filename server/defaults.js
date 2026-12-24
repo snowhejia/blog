@@ -24,6 +24,8 @@ export const defaultSettings = {
   map: { city: 'Sydney', country: 'Australia', link: 'https://maps.google.com/?q=Sydney+NSW+Australia' },
   photo: { image: '', caption: '🎄 This year, I’m the tree!' },
   illustration: { image: '', caption: '🎨 Illustrations I collect' },
+  // Friend links: [{ name, url, description, avatar }]. The page shows one at random.
+  friends: [],
 };
 
 export const defaultExcerpts = [

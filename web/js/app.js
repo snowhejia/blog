@@ -98,12 +98,30 @@ function renderPicture(name) {
   $('span', card).textContent = data.caption || '';
   $('span', card).hidden = !data.caption;
 }
+// Friend links: one is picked at random each time the page is opened.
+function renderFriends() {
+  const card = $('a.friend'),
+    links = (state.settings.friends || []).filter((f) => f.name && safeUrl(f.url));
+  card.classList.toggle('none', !links.length);
+  if (!links.length) return card.removeAttribute('href');
+  const friend = links[Math.floor(Math.random() * links.length)];
+  card.href = friend.url;
+  setImage($('img', card), friend.avatar);
+  $('strong', card).textContent = friend.name;
+  $('.who p', card).textContent = friend.description || '';
+  let host = friend.url;
+  try {
+    host = new URL(friend.url, location.href).host.replace(/^www\./, '');
+  } catch {}
+  $('small', card).textContent = host + ' ↗';
+}
 const RENDER = {
   profile: renderProfile,
   watching: renderWatching,
   map: renderMap,
   photo: () => renderPicture('photo'),
   illustration: () => renderPicture('illustration'),
+  friends: renderFriends,
   playlist: () => location.reload(), // the player reads the playlist once, at start
 };
 
@@ -150,46 +168,6 @@ function initTasks() {
     tasks.push(await api('POST', '/api/tasks', { text }));
     draw();
     list.scrollTop = list.scrollHeight;
-  });
-  draw();
-}
-
-/* ---------- murmurs: only the latest one is shown ---------- */
-function initMurmurs() {
-  const card = $('.murmur'),
-    say = $('.murmur .say'),
-    meta = $('.murmur .meta'),
-    input = $('#murmur-new');
-  let latest = state.murmur;
-  const when = (t) =>
-    new Date(t).toLocaleString('en-AU', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
-  function draw() {
-    card.classList.toggle('none', !latest);
-    if (!latest) return;
-    say.textContent = latest.text;
-    say.scrollTop = 0;
-    meta.textContent = when(latest.at);
-  }
-  $('.murmur .del').onclick = attemptSave(async () => {
-    if (!latest) return;
-    latest = (await api('DELETE', '/api/murmurs/' + latest.id)).murmur;
-    draw();
-  });
-  $('.murmur form').onsubmit = attemptSave(async (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = '';
-    latest = (await api('POST', '/api/murmurs', { text })).murmur;
-    draw();
   });
   draw();
 }
@@ -375,6 +353,19 @@ const EDITORS = {
       { key: 'country', label: 'Country' },
       { key: 'link', label: 'Link when the card is clicked' },
     ],
+  },
+  friends: {
+    title: 'Friend links',
+    list: {
+      label: 'Links (one is shown at random)',
+      item: 'link',
+      fields: [
+        { key: 'name', label: 'Name' },
+        { key: 'url', label: 'Address (https://…)' },
+        { key: 'description', label: 'One-line description' },
+        { key: 'avatar', label: 'Picture (optional)', type: 'image' },
+      ],
+    },
   },
   photo: {
     title: 'Photo',
@@ -770,9 +761,8 @@ async function start() {
     return;
   }
   initAdmin();
-  for (const name of ['profile', 'watching', 'map', 'photo', 'illustration']) RENDER[name]();
+  for (const name of ['profile', 'watching', 'map', 'photo', 'illustration', 'friends']) RENDER[name]();
   initTasks();
-  initMurmurs();
   initQuotes();
   initDiary();
   drawWave();

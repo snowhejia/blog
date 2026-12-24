@@ -68,7 +68,6 @@ api.get('/state', wrap(async (req, res) => {
     admin: isAdmin(req),
     settings: await settings(),
     tasks: await store.list('task'),
-    murmur: await store.latest('murmur'),
     excerpts: await store.list('excerpt'),
   });
 }));
@@ -110,18 +109,6 @@ api.patch('/tasks/:id', adminOnly, wrap(async (req, res) => {
 }));
 api.delete('/tasks/:id', adminOnly, wrap(async (req, res) => {
   res.json({ ok: await store.remove('task', idOf(req)) });
-}));
-
-// Murmurs: the page only shows the latest one.
-api.post('/murmurs', adminOnly, wrap(async (req, res) => {
-  const t = text(req.body?.text, 200);
-  if (!t) return res.status(400).json({ error: 'Murmur is empty.' });
-  await store.add('murmur', { text: t });
-  res.json({ murmur: await store.latest('murmur') });
-}));
-api.delete('/murmurs/:id', adminOnly, wrap(async (req, res) => {
-  await store.remove('murmur', idOf(req));
-  res.json({ murmur: await store.latest('murmur') });
 }));
 
 // Excerpts
