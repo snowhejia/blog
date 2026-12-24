@@ -31,6 +31,56 @@ async function api(method, url, body) {
   return data;
 }
 
+// Audio the server stores as it is. Anything else (for example a .qta voice memo
+// from a Mac) is decoded in the browser and uploaded as WAV, which plays everywhere.
+const AUDIO_TYPES = [
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/webm',
+  'audio/flac',
+];
+async function playableAudio(file) {
+  if (AUDIO_TYPES.includes(file.type)) return file;
+  let audio;
+  try {
+    const context = new (window.AudioContext || window.webkitAudioContext)();
+    audio = await context.decodeAudioData(await file.arrayBuffer());
+    context.close();
+  } catch {
+    throw new Error('This browser cannot read “' + file.name + '”. Export it as M4A or MP3 and try again.');
+  }
+  const channels = Math.min(audio.numberOfChannels, 2),
+    frames = audio.length,
+    bytes = frames * channels * 2;
+  const view = new DataView(new ArrayBuffer(44 + bytes));
+  const ascii = (at, text) => [...text].forEach((ch, i) => view.setUint8(at + i, ch.charCodeAt(0)));
+  ascii(0, 'RIFF');
+  view.setUint32(4, 36 + bytes, true);
+  ascii(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, audio.sampleRate, true);
+  view.setUint32(28, audio.sampleRate * channels * 2, true);
+  view.setUint16(32, channels * 2, true);
+  view.setUint16(34, 16, true);
+  ascii(36, 'data');
+  view.setUint32(40, bytes, true);
+  const data = Array.from({ length: channels }, (_, c) => audio.getChannelData(c));
+  for (let i = 0, at = 44; i < frames; i++) {
+    for (let c = 0; c < channels; c++, at += 2) {
+      const sample = Math.max(-1, Math.min(1, data[c][i]));
+      view.setInt16(at, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+  }
+  return new File([view], file.name.replace(/\.[^.]+$/, '') + '.wav', { type: 'audio/wav' });
+}
+
 let toastTimer;
 function toast(message) {
   const el = $('#toast');
@@ -51,8 +101,11 @@ const attemptSave =
   };
 
 /* ---------- modules that only display settings ---------- */
+let voiceLoaded; // the voice clip the player was set up with
 function renderProfile() {
   const p = state.settings.profile;
+  // The voice player reads its clip once, at start: reload when the clip changes.
+  if (voiceLoaded !== undefined && (p.voice || '') !== voiceLoaded) return location.reload();
   setImage($('.avatar img'), p.avatar);
   // Visitors see no avatar until one is set; the admin sees a box to click.
   $('.avatar').hidden = !safeUrl(p.avatar) && !isAdmin();
@@ -532,7 +585,7 @@ function buildField(f, value, compact) {
   upload.type = 'button';
   upload.textContent = 'Upload';
   file.type = 'file';
-  file.accept = f.type === 'image' ? IMAGE_TYPES : 'audio/*';
+  file.accept = f.type === 'image' ? IMAGE_TYPES : 'audio/*,.qta,.mov,.m4a,.flac';
   // Image fields show a thumbnail of the current picture next to its address.
   const thumb = document.createElement('img');
   const preview = () => f.type === 'image' && setImage(thumb, input.value.trim());
@@ -551,7 +604,8 @@ function buildField(f, value, compact) {
     hint.textContent = 'Uploading ' + chosen.name + '…';
     upload.disabled = true;
     try {
-      built.set((await api('POST', '/api/upload', chosen)).url);
+      const ready = f.type === 'audio' ? await playableAudio(chosen) : chosen;
+      built.set((await api('POST', '/api/upload', ready)).url);
       hint.textContent = 'Uploaded. Press Save to use it.';
       if (built.afterUpload) await built.afterUpload(chosen, (message) => (hint.textContent = message));
     } catch (error) {
@@ -837,5 +891,6 @@ async function start() {
   drawWave();
   music = player(false);
   player(true);
+  voiceLoaded = state.settings.profile.voice || '';
 }
 start();

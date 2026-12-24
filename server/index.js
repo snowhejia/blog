@@ -145,7 +145,7 @@ api.put('/diary/:day', adminOnly, wrap(async (req, res) => {
 const UPLOAD_TYPES = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
   'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac',
-  'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm',
+  'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/flac': 'flac',
 };
 api.post('/upload', adminOnly, express.raw({ type: Object.keys(UPLOAD_TYPES), limit: '40mb' }), wrap(async (req, res) => {
   const type = (req.headers['content-type'] || '').split(';')[0];
