@@ -1170,3 +1170,21 @@ dialog.sheet .pick .thumb {
   object-fit: cover;
   background: #eae8e8;
 }
+/* --- illustration slideshow: two stacked pictures that cross-fade --- */
+.gallery img {
+  position: absolute;
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.gallery img.on {
+  opacity: 1;
+}
+.gallery.none {
+  background: #eae8e8;
+}
+.gallery span {
+  z-index: 1;
+}

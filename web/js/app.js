@@ -173,12 +173,55 @@ function renderFriends() {
   } catch {}
   $('small', card).textContent = host + ' ↗\uFE0E'; // \uFE0E keeps the arrow from turning into an emoji
 }
+// The illustration card is a slideshow: it starts on a random picture and
+// cross-fades to the next one every few seconds.
+const SLIDE_SECONDS = 5;
+let slideTimer;
+function renderSlideshow() {
+  const card = $('[data-module="illustration"]'),
+    layers = [...card.querySelectorAll('img')],
+    caption = $('span', card),
+    pictures = (state.settings.illustration || []).filter((p) => safeUrl(p.image));
+  let at = Math.floor(Math.random() * pictures.length),
+    front = 0;
+  clearInterval(slideTimer);
+  card.classList.toggle('none', !pictures.length);
+  layers.forEach((img) => img.classList.remove('on'));
+  function show() {
+    const picture = pictures[at],
+      next = layers[1 - front];
+    // Load the next picture on the hidden layer first, then fade it in.
+    next.onload = () => {
+      next.hidden = false;
+      next.classList.add('on');
+      layers[front].classList.remove('on');
+      front = 1 - front;
+      caption.textContent = picture.caption || '';
+      caption.hidden = !picture.caption;
+    };
+    next.alt = picture.caption || '';
+    next.src = picture.image;
+  }
+  if (!pictures.length) {
+    layers.forEach((img) => setImage(img, ''));
+    caption.hidden = true;
+    return;
+  }
+  show();
+  if (pictures.length > 1) {
+    slideTimer = setInterval(() => {
+      if (document.hidden) return; // wait while the tab is in the background
+      at = (at + 1) % pictures.length;
+      show();
+    }, SLIDE_SECONDS * 1000);
+  }
+}
 const RENDER = {
   profile: renderProfile,
   watching: renderWatching,
   map: renderMap,
   photo: () => renderPicture('photo'),
-  illustration: () => renderPicture('illustration'),
+  illustration: renderSlideshow,
   friends: renderFriends,
   playlist: () => location.reload(), // the player reads the playlist once, at start
 };
