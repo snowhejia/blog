@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createStore } from './store.js';
 import { saveUpload, presignedUrl, linkSeconds, usesBucket } from './storage.js';
-import { defaultSettings, defaultExcerpts } from './defaults.js';
+import { defaultSettings } from './defaults.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.env.PORT || 3000;
@@ -53,6 +53,11 @@ const SECTIONS = Object.keys(defaultSettings);
 
 async function settings() {
   const saved = (await store.getDoc('settings')) || {};
+  // Excerpts used to be stored one by one; carry those over until the list is first saved.
+  if (saved.excerpts === undefined) {
+    const old = await store.list('excerpt');
+    if (old.length) saved.excerpts = old.map(({ text, source }) => ({ text, source: source || '' }));
+  }
   return Object.fromEntries(SECTIONS.map((k) => {
     const value = saved[k] ?? defaultSettings[k];
     // Sections that used to hold a single item (photo, illustration) are now lists.
@@ -72,7 +77,6 @@ api.get('/state', wrap(async (req, res) => {
     admin: isAdmin(req),
     settings: await settings(),
     tasks: await store.list('task'),
-    excerpts: await store.list('excerpt'),
   });
 }));
 
@@ -113,16 +117,6 @@ api.patch('/tasks/:id', adminOnly, wrap(async (req, res) => {
 }));
 api.delete('/tasks/:id', adminOnly, wrap(async (req, res) => {
   res.json({ ok: await store.remove('task', idOf(req)) });
-}));
-
-// Excerpts
-api.post('/excerpts', adminOnly, wrap(async (req, res) => {
-  const t = text(req.body?.text, 400);
-  if (!t) return res.status(400).json({ error: 'Excerpt is empty.' });
-  res.json(await store.add('excerpt', { text: t, source: text(req.body?.source, 80) }));
-}));
-api.delete('/excerpts/:id', adminOnly, wrap(async (req, res) => {
-  res.json({ ok: await store.remove('excerpt', idOf(req)) });
 }));
 
 // Diary: one entry per calendar day, with an optional picture.
@@ -181,10 +175,6 @@ app.use(express.static(path.join(root, 'web'), { setHeaders: (res) => res.setHea
 
 /* ---------- start ---------- */
 await store.init();
-if (!(await store.getDoc('seeded'))) {
-  for (const excerpt of defaultExcerpts) await store.add('excerpt', excerpt);
-  await store.setDoc('seeded', { at: Date.now() });
-}
 app.listen(PORT, () => {
   console.log(`Site running on port ${PORT} (data: ${store.name}; uploads: ${usesBucket ? 'bucket' : 'local disk'})`);
   if (!ADMIN_PASSWORD) console.warn('ADMIN_PASSWORD is not set: admin login is disabled.');

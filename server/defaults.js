@@ -27,8 +27,6 @@ export const defaultSettings = {
   illustration: [],
   // Friend links: [{ name, url, description, avatar }]. The page shows one at random.
   friends: [],
+  // Excerpts: [{ text, source }]. One is shown at a time; clicking the text shows the next.
+  excerpts: [{ text: '坏毁了也无所谓。被侵蚀了也无所谓。我就是我。而且今后也将继续以我的形式存在下去。', source: '言叔夏《白马走过天亮》' }],
 };
-
-export const defaultExcerpts = [
-  { text: '坏毁了也无所谓。被侵蚀了也无所谓。我就是我。而且今后也将继续以我的形式存在下去。', source: '言叔夏《白马走过天亮》' },
-];

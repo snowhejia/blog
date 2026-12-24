@@ -234,9 +234,8 @@ function initTasks() {
 function initQuotes() {
   const card = $('.quotes'),
     body = $('.quotes blockquote'),
-    cite = $('.quotes cite'),
-    input = $('#quote-new');
-  let items = state.excerpts,
+    cite = $('.quotes cite');
+  let items = [],
     at = 0;
   function draw() {
     card.classList.toggle('none', !items.length);
@@ -261,32 +260,13 @@ function initQuotes() {
       body.onclick();
     }
   };
-  $('.quotes form .del').onclick = attemptSave(async () => {
-    if (!items.length) return;
-    await api('DELETE', '/api/excerpts/' + items[at].id);
-    items.splice(at, 1);
+  // Called at start and again whenever the list is edited: starts on a random excerpt.
+  RENDER.excerpts = () => {
+    items = (state.settings.excerpts || []).filter((x) => x.text);
+    at = Math.floor(Math.random() * items.length);
     draw();
-  });
-  $('.quotes form').onsubmit = attemptSave(async (e) => {
-    e.preventDefault();
-    const raw = input.value.trim();
-    if (!raw) return;
-    // "Excerpt — source": everything after the last dash is the source.
-    const cut = Math.max(raw.lastIndexOf('—'), raw.lastIndexOf(' - '));
-    const text = (cut > 0 ? raw.slice(0, cut) : raw).trim() || raw;
-    const source =
-      cut > 0
-        ? raw
-            .slice(cut)
-            .replace(/^[—\-\s]+/, '')
-            .trim()
-        : '';
-    input.value = '';
-    items.push(await api('POST', '/api/excerpts', { text, source }));
-    at = items.length - 1;
-    draw();
-  });
-  draw();
+  };
+  RENDER.excerpts();
 }
 
 /* ---------- diary: one entry per day, saved as you type ---------- */
@@ -446,6 +426,17 @@ const EDITORS = {
       { key: 'country', label: 'Country' },
       { key: 'link', label: 'Link when the card is clicked' },
     ],
+  },
+  excerpts: {
+    title: 'Excerpts',
+    list: {
+      label: 'Excerpts (click the text on the card to see the next one)',
+      item: 'excerpt',
+      fields: [
+        { key: 'text', label: 'Sentence', type: 'textarea' },
+        { key: 'source', label: 'Author and source' },
+      ],
+    },
   },
   friends: {
     title: 'Friend links',
