@@ -22,8 +22,9 @@ export const defaultSettings = {
     link: 'https://www.google.com/search?q=%E7%A9%B9%E5%BA%90%E4%B8%8B%E7%9A%84%E9%AD%94%E5%A5%B3',
   },
   map: { city: 'Sydney', country: 'Australia', link: 'https://maps.google.com/?q=Sydney+NSW+Australia' },
-  photo: { image: '', caption: '🎄 This year, I’m the tree!' },
-  illustration: { image: '', caption: '🎨 Illustrations I collect' },
+  // Photo and illustration cards: [{ image, caption }]. Each shows one at random.
+  photo: [],
+  illustration: [],
   // Friend links: [{ name, url, description, avatar }]. The page shows one at random.
   friends: [],
 };

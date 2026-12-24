@@ -1103,3 +1103,16 @@ a.friend {
 .friend:not(.none) .empty {
   display: none;
 }
+/* --- player icons (SVG, so phones do not swap them for emoji) --- */
+svg.icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  fill: currentColor;
+  stroke: none;
+}
+.voice button svg.icon {
+  width: 22px;
+  height: 22px;
+}

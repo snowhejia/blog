@@ -4,6 +4,9 @@
 const $ = (selector, el = document) => el.querySelector(selector);
 let state;
 let music;
+// Player icons are drawn as SVG: on iPhones the text characters ▶ and ◀ turn into emoji.
+const ICON_PLAY = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
+const ICON_PAUSE = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
 const wave = $('#wave');
 
 const isAdmin = () => document.body.classList.contains('admin');
@@ -91,7 +94,9 @@ function renderMap() {
   safeUrl(m.link) ? (card.href = m.link) : card.removeAttribute('href');
 }
 function renderPicture(name) {
-  const data = state.settings[name],
+  // One of the uploaded pictures is picked at random each time the page is opened.
+  const pictures = (state.settings[name] || []).filter((p) => safeUrl(p.image)),
+    data = pictures[Math.floor(Math.random() * pictures.length)] || {},
     card = $('[data-module="' + name + '"]');
   setImage($('img', card), data.image);
   $('img', card).alt = data.caption || '';
@@ -113,7 +118,7 @@ function renderFriends() {
   try {
     host = new URL(friend.url, location.href).host.replace(/^www\./, '');
   } catch {}
-  $('small', card).textContent = host + ' ↗';
+  $('small', card).textContent = host + ' ↗\uFE0E'; // \uFE0E keeps the arrow from turning into an emoji
 }
 const RENDER = {
   profile: renderProfile,
@@ -301,6 +306,7 @@ function initDiary() {
 }
 
 /* ---------- admin: hidden login, and an editor for every module ---------- */
+const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 // What can be edited in each module. Types: text (default), textarea, image, audio, list.
 const EDITORS = {
   profile: {
@@ -329,6 +335,7 @@ const EDITORS = {
       label: 'Tracks',
       item: 'track',
       fromAudio: true,
+      bulk: { key: 'src', accept: 'audio/*', label: '+ Add from audio files' },
       fields: [
         { key: 'title', label: 'Title' },
         { key: 'artist', label: 'Artist' },
@@ -368,18 +375,28 @@ const EDITORS = {
     },
   },
   photo: {
-    title: 'Photo',
-    fields: [
-      { key: 'image', label: 'Photo', type: 'image' },
-      { key: 'caption', label: 'Caption' },
-    ],
+    title: 'Photos',
+    list: {
+      label: 'Photos (one is shown at random)',
+      item: 'photo',
+      bulk: { key: 'image', accept: IMAGE_TYPES, label: '+ Add from image files' },
+      fields: [
+        { key: 'image', label: 'Photo', type: 'image' },
+        { key: 'caption', label: 'Caption (optional)' },
+      ],
+    },
   },
   illustration: {
-    title: 'Illustration',
-    fields: [
-      { key: 'image', label: 'Illustration', type: 'image' },
-      { key: 'caption', label: 'Caption' },
-    ],
+    title: 'Illustrations',
+    list: {
+      label: 'Illustrations (one is shown at random)',
+      item: 'illustration',
+      bulk: { key: 'image', accept: IMAGE_TYPES, label: '+ Add from image files' },
+      fields: [
+        { key: 'image', label: 'Illustration', type: 'image' },
+        { key: 'caption', label: 'Caption (optional)' },
+      ],
+    },
   },
 };
 
@@ -432,23 +449,23 @@ function buildField(f, value, compact) {
     (Array.isArray(value) ? value : []).forEach(addRow);
     add.type = 'button';
     add.className = 'add';
-    add.textContent = '+ Add a ' + f.item;
+    add.textContent = '+ Add ' + (/^[aeiou]/.test(f.item) ? 'an ' : 'a ') + f.item;
     add.onclick = () => addRow({});
     wrap.append(legend, rows, add);
-    if (f.fromAudio) {
-      // Pick one or more audio files: each becomes a track, filled in from its tags.
+    if (f.bulk) {
+      // Pick several files at once: each is uploaded and becomes its own row.
       const many = document.createElement('button'),
         picker = document.createElement('input');
       many.type = 'button';
       many.className = 'add';
-      many.textContent = '+ Add from audio files';
+      many.textContent = f.bulk.label;
       picker.type = 'file';
-      picker.accept = 'audio/*';
+      picker.accept = f.bulk.accept;
       picker.multiple = true;
       many.onclick = () => picker.click();
       picker.onchange = async () => {
         many.disabled = true;
-        for (const file of [...picker.files]) await addRow({})('src').upload(file);
+        for (const file of [...picker.files]) await addRow({})(f.bulk.key).upload(file);
         many.disabled = false;
         picker.value = '';
       };
@@ -482,7 +499,7 @@ function buildField(f, value, compact) {
   upload.type = 'button';
   upload.textContent = 'Upload';
   file.type = 'file';
-  file.accept = f.type === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*';
+  file.accept = f.type === 'image' ? IMAGE_TYPES : 'audio/*';
   const built = { el: wrap, get: () => input.value.trim(), set: (v) => (input.value = v) };
   built.upload = async (chosen) => {
     hint.textContent = 'Uploading ' + chosen.name + '…';
@@ -657,11 +674,11 @@ function player(voice) {
   };
   play.onclick = () => (!audio.src ? file.click() : audio.paused ? audio.play() : audio.pause());
   audio.onplay = () => {
-    play.textContent = 'Ⅱ';
+    play.innerHTML = ICON_PAUSE;
     play.title = 'Pause';
   };
   audio.onpause = () => {
-    play.textContent = '▶';
+    play.innerHTML = ICON_PLAY;
     play.title = 'Play';
   };
   audio.ontimeupdate = () => {
@@ -747,7 +764,7 @@ function player(voice) {
       else audio.pause();
     };
     audio.preload = 'auto';
-    select(0);
+    select(Math.floor(Math.random() * tracks.length)); // start on a random track
   } else {
     audio.addEventListener('play', () => {
       if (music) music.pause();

@@ -53,7 +53,11 @@ const SECTIONS = Object.keys(defaultSettings);
 
 async function settings() {
   const saved = (await store.getDoc('settings')) || {};
-  return Object.fromEntries(SECTIONS.map((k) => [k, saved[k] ?? defaultSettings[k]]));
+  return Object.fromEntries(SECTIONS.map((k) => {
+    const value = saved[k] ?? defaultSettings[k];
+    // Sections that used to hold a single item (photo, illustration) are now lists.
+    return [k, Array.isArray(defaultSettings[k]) && !Array.isArray(value) ? [value] : value];
+  }));
 }
 
 /* ---------- API ---------- */
