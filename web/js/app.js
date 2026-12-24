@@ -350,6 +350,7 @@ const EDITORS = {
     list: {
       label: 'Tracks',
       item: 'track',
+      fromAudio: true,
       fields: [
         { key: 'title', label: 'Title' },
         { key: 'artist', label: 'Artist' },
@@ -410,6 +411,20 @@ function buildField(f, value, compact) {
       const parts = f.fields.map((sub) => ({ sub, built: buildField(sub, item[sub.key], compact) }));
       const entry = () => Object.fromEntries(parts.map((p) => [p.sub.key, p.built.get()]));
       getters.push(entry);
+      const part = (key) => parts.find((p) => p.sub.key === key)?.built;
+      if (f.fromAudio) {
+        // After a track's audio is uploaded, fill its empty fields from the file's tags.
+        part('src').afterUpload = async (file, note) => {
+          const tags = await readAudioTags(file);
+          if (!part('title').get()) part('title').set(tags.title);
+          if (!part('artist').get()) part('artist').set(tags.artist);
+          if (tags.cover && !part('cover').get()) {
+            note('Uploading the cover found in the file…');
+            part('cover').set((await api('POST', '/api/upload', tags.cover)).url);
+          }
+          note(tags.cover ? 'Uploaded. Title, artist and cover were read from the file.' : 'Uploaded. No cover was found in the file.');
+        };
+      }
       remove.type = 'button';
       remove.className = 'remove';
       remove.textContent = compact ? '×' : 'Remove this ' + f.item;
@@ -421,6 +436,7 @@ function buildField(f, value, compact) {
       };
       set.append(...parts.map((p) => p.built.el), remove);
       rows.append(set);
+      return part;
     };
     (Array.isArray(value) ? value : []).forEach(addRow);
     add.type = 'button';
@@ -428,6 +444,25 @@ function buildField(f, value, compact) {
     add.textContent = '+ Add a ' + f.item;
     add.onclick = () => addRow({});
     wrap.append(legend, rows, add);
+    if (f.fromAudio) {
+      // Pick one or more audio files: each becomes a track, filled in from its tags.
+      const many = document.createElement('button'),
+        picker = document.createElement('input');
+      many.type = 'button';
+      many.className = 'add';
+      many.textContent = '+ Add from audio files';
+      picker.type = 'file';
+      picker.accept = 'audio/*';
+      picker.multiple = true;
+      many.onclick = () => picker.click();
+      picker.onchange = async () => {
+        many.disabled = true;
+        for (const file of [...picker.files]) await addRow({})('src').upload(file);
+        many.disabled = false;
+        picker.value = '';
+      };
+      add.after(' ', many);
+    }
     return { el: wrap, get: () => getters.map((g) => g()) };
   }
   const label = document.createElement('label');
@@ -443,7 +478,7 @@ function buildField(f, value, compact) {
   }
   if (f.type !== 'image' && f.type !== 'audio') {
     wrap.append(label, input);
-    return { el: wrap, get: () => input.value.trim() };
+    return { el: wrap, get: () => input.value.trim(), set: (v) => (input.value = v) };
   }
   // Image or audio: paste a URL (for example from object storage) or upload a file.
   const row = document.createElement('div'),
@@ -457,23 +492,27 @@ function buildField(f, value, compact) {
   upload.textContent = 'Upload';
   file.type = 'file';
   file.accept = f.type === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'audio/*';
-  upload.onclick = () => file.click();
-  file.onchange = async () => {
-    if (!file.files[0]) return;
-    hint.textContent = 'Uploading…';
+  const built = { el: wrap, get: () => input.value.trim(), set: (v) => (input.value = v) };
+  built.upload = async (chosen) => {
+    hint.textContent = 'Uploading ' + chosen.name + '…';
     upload.disabled = true;
     try {
-      input.value = (await api('POST', '/api/upload', file.files[0])).url;
+      input.value = (await api('POST', '/api/upload', chosen)).url;
       hint.textContent = 'Uploaded. Press Save to use it.';
+      if (built.afterUpload) await built.afterUpload(chosen, (message) => (hint.textContent = message));
     } catch (error) {
       hint.textContent = error.message;
     }
     upload.disabled = false;
+  };
+  upload.onclick = () => file.click();
+  file.onchange = async () => {
+    if (file.files[0]) await built.upload(file.files[0]);
     file.value = '';
   };
   row.append(input, upload);
   wrap.append(label, row, hint);
-  return { el: wrap, get: () => input.value.trim() };
+  return built;
 }
 
 function openEditor(section) {
@@ -544,7 +583,8 @@ function initAdmin() {
     };
   }
   // Admin shortcut: click the avatar to pick a new picture and save it right away.
-  const avatar = $('.avatar'), picker = document.createElement('input');
+  const avatar = $('.avatar'),
+    picker = document.createElement('input');
   picker.type = 'file';
   picker.accept = 'image/png,image/jpeg,image/webp,image/gif';
   avatar.title = 'Change profile picture';
