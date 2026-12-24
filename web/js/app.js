@@ -240,12 +240,18 @@ function initQuotes() {
 function initDiary() {
   const q = (sel) => $('.diary ' + sel),
     box = q('textarea'),
-    date = q('input'),
-    status = q('output');
+    date = q('input[type=date]'),
+    status = q('output'),
+    figure = q('figure');
   const stamp = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
   let timer,
     dirty = false,
-    shown = 0;
+    shown = 0,
+    image = ''; // the picture of the day being shown
+  function drawImage() {
+    setImage(q('figure img'), image);
+    figure.hidden = !safeUrl(image);
+  }
   async function save() {
     clearTimeout(timer);
     if (!dirty) return;
@@ -254,8 +260,8 @@ function initDiary() {
       text = box.value;
     status.textContent = 'Saving…';
     try {
-      await api('PUT', '/api/diary/' + day, { text });
-      if (!dirty && date.value === day) status.textContent = text.trim() ? 'Saved' : '';
+      await api('PUT', '/api/diary/' + day, { text, image });
+      if (!dirty && date.value === day) status.textContent = text.trim() || image ? 'Saved' : '';
     } catch (error) {
       dirty = true;
       status.textContent = 'Unsaved';
@@ -273,13 +279,17 @@ function initDiary() {
       year: 'numeric',
     });
     box.value = '';
+    image = '';
+    drawImage();
     status.textContent = '';
     try {
       const entry = await api('GET', '/api/diary/' + day);
       if (turn !== shown) return; // a newer date was picked meanwhile
       box.value = entry.text;
       box.scrollTop = 0;
-      status.textContent = entry.text ? 'Saved' : '';
+      image = entry.image || '';
+      drawImage();
+      status.textContent = entry.text || image ? 'Saved' : '';
     } catch (error) {
       toast(error.message);
     }
@@ -300,6 +310,29 @@ function initDiary() {
     timer = setTimeout(save, 700);
   };
   box.onblur = save;
+  // Admin: one picture per day, picked with the button next to the date arrows.
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = IMAGE_TYPES;
+  q('.pick').onclick = () => picker.click();
+  picker.onchange = attemptSave(async () => {
+    if (!picker.files[0]) return;
+    const day = date.value;
+    status.textContent = 'Uploading…';
+    const { url } = await api('POST', '/api/upload', picker.files[0]);
+    picker.value = '';
+    if (date.value !== day) return; // the date changed while uploading
+    image = url;
+    drawImage();
+    dirty = true;
+    await save();
+  });
+  q('figure .del').onclick = () => {
+    image = '';
+    drawImage();
+    dirty = true;
+    save();
+  };
   box.readOnly = !isAdmin();
   box.placeholder = isAdmin() ? 'What would you like to remember?' : '';
   show(stamp(new Date()));

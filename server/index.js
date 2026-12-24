@@ -125,15 +125,18 @@ api.delete('/excerpts/:id', adminOnly, wrap(async (req, res) => {
   res.json({ ok: await store.remove('excerpt', idOf(req)) });
 }));
 
-// Diary: one entry per calendar day.
+// Diary: one entry per calendar day, with an optional picture.
 api.get('/diary/:day', wrap(async (req, res) => {
   if (!isDay(req.params.day)) return res.status(400).json({ error: 'Bad date.' });
-  res.json({ text: (await store.getDoc('diary:' + req.params.day))?.text ?? '' });
+  const entry = (await store.getDoc('diary:' + req.params.day)) || {};
+  res.json({ text: entry.text ?? '', image: entry.image ?? '' });
 }));
 api.put('/diary/:day', adminOnly, wrap(async (req, res) => {
   if (!isDay(req.params.day)) return res.status(400).json({ error: 'Bad date.' });
   const t = typeof req.body?.text === 'string' ? req.body.text.slice(0, 20000) : '';
-  if (t.trim()) await store.setDoc('diary:' + req.params.day, { text: t });
+  // The day's picture: an uploaded file or an http(s) address.
+  const image = typeof req.body?.image === 'string' && /^(\/uploads\/|https?:\/\/)/.test(req.body.image) ? req.body.image.slice(0, 500) : '';
+  if (t.trim() || image) await store.setDoc('diary:' + req.params.day, { text: t, image });
   else await store.delDoc('diary:' + req.params.day);
   res.json({ ok: true });
 }));

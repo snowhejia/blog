@@ -1118,3 +1118,56 @@ svg.icon {
   width: 22px;
   height: 22px;
 }
+/* --- diary: the day's picture sits to the right of the text --- */
+.diary .entry {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+}
+.diary .entry textarea {
+  flex: 1;
+  min-width: 0;
+}
+.diary figure {
+  position: relative;
+  flex: none;
+  height: 100%;
+  max-width: 42%;
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.diary figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.diary figure .del {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fffffff2;
+  font-size: 13px;
+  line-height: 22px;
+}
+.diary nav .pick {
+  width: 27px;
+  padding: 0;
+}
+.diary nav .pick svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+  margin: auto;
+}
+body:not(.admin) .diary nav .pick,
+body:not(.admin) .diary figure .del {
+  display: none;
+}
