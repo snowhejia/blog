@@ -1128,8 +1128,14 @@ svg.icon {
   flex: 1;
   min-width: 0;
 }
+.diary .entry textarea {
+  scrollbar-width: none; /* scrolls without showing a scrollbar */
+}
+.diary .entry textarea::-webkit-scrollbar {
+  display: none;
+}
 .diary .entry:has(figure:not([hidden])) textarea {
-  margin-right: 196px; /* keep the text clear of the picture */
+  padding-right: 196px; /* the lines run under the picture; the text stops before it */
 }
 .diary figure {
   position: absolute;
@@ -1181,6 +1187,6 @@ body:not(.admin) .diary figure .del {
     width: 120px;
   }
   .diary .entry:has(figure:not([hidden])) textarea {
-    margin-right: 118px;
+    padding-right: 118px;
   }
 }
