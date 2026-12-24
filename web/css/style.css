@@ -1239,8 +1239,12 @@ footer.site a:hover {
   box-shadow: 0 18px 22px -8px #4a423722;
   overflow: hidden;
 }
+.guestbook .grid.top {
+  margin-bottom: 16px; /* the compose box sits in its own row; messages follow below */
+}
 .tile.compose {
-  grid-column: 1 / -1; /* the compose box takes the whole first row; messages follow below */
+  grid-column: span 2;
+  min-height: 300px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1331,6 +1335,10 @@ footer.site a:hover {
   color: #b3402e;
 }
 @media (max-width: 780px) {
+  .guestbook .grid.top {
+    margin-bottom: 12px;
+  }
+  .tile.compose,
   .tile.note.wide {
     grid-column: 1 / -1;
   }

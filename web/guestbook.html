@@ -12,16 +12,15 @@
 <a class="back" href="/">← Home</a>
 <h1>Leave a message <span>Say hi, leave a thought, or tell me what you’re building.</span></h1>
 </header>
-<div class="grid" id="guest-grid">
-
+<div class="grid top">
 <form class="tile compose" id="guest-form"><div class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>New message</div>
 <input id="guest-name" aria-label="Your name" maxlength="40" placeholder="Your name (optional)" autocomplete="nickname">
 <textarea id="guest-text" aria-label="Message" maxlength="500" required placeholder="Write something…"></textarea>
 <input id="guest-website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
 <div class="send"><output id="guest-status" aria-live="polite"></output><button type="submit">Send</button></div>
 </form>
-
 </div>
+<div class="grid" id="guest-grid"></div>
 </main>
 <script src="/js/guestbook.js"></script>
 </body>
